@@ -10,23 +10,28 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./images/apple-touch-icon.png">
     <link rel="shortcut icon" href="./images/favicon.ico">
     <meta name="msapplication-TileColor" content="#603cba">
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600&display=swap" rel="stylesheet">
+    <!-- offline: system fonts only (no Google Fonts CDN) -->
     <script>
     (function () {
         // Akari-AIO offline defaults — no setup page
         var d = {
             akari_setupComplete: '1',
-            selectedWakeScript: './engine/audioConsole.js',
+            selectedWakeScript: './engine/audioConsole-v5.js',
             selectedAvatarScript: './characters/akari/VRM4.js',
             selectedAIScript: './characters/akari/lcpp.js',
-            selectedVoiceScript: './characters/akari/PiperTTS.js',
+            selectedVoiceScript: './characters/akari/PiperTTS-int8.js',
             selectedReflexScript: '',
             selectedBKGURL: '',
             ac41_srProvider: 'vosk',
             ac41_voskModelUrl: './models/vosk/vosk-model-small-en-us-0.15.tar.gz',
             ac41_owwUrl: './engine/models/v2_hey_A_kar_e.onnx',
             'akari:skipLoadingScreen': 'true',
-            ac41_ttsGreeting: 'true'
+            ac41_ttsGreeting: 'true',
+            // ACv5
+            ac5_transcribeEngine: 'NeMo',
+            ac5_holdForReply: 'true',
+            ac5_ttsGreeting: 'true',
+            ac5_debug: 'false'
         };
         // Seed AIO offline defaults only when unset (so Settings can stick)
         Object.keys(d).forEach(function (k) {
@@ -645,7 +650,7 @@
                     whisper: localStorage.getItem('selectedWhisperScript') || 'off',
                     wake: localStorage.getItem('selectedWakeScript') || './engine/audioConsole.js',
                     aim: localStorage.getItem('selectedAIMScript') || 'off',
-                    bg: localStorage.getItem('selectedBKGURL') || 'https://76836.github.io/squares'
+                    bg: localStorage.getItem('selectedBKGURL') || ''
                 }
             },
 

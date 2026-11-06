@@ -19,14 +19,14 @@
 
 # Akari-AIO
 
-Lightweight offline distribution of AkariNet — main UI, VRM avatar, emotionEngine, Vosk STT, and PiperTTS, all in-repo.
+Lightweight offline distribution of AkariNet — main UI, VRM avatar, emotionEngine, **Audio Console v5**, and **PiperTTS int8**, all in-repo.
 
-- **No setup page** — offline defaults are hardcoded (Vosk + Piper + VRM4 + Audio Console)
+- **No setup page** — offline defaults are hardcoded
 - **Single character:** Akari (optimized VRM only)
-- **Speech:** Audio Console + local Vosk model
-- **Voice:** PiperTTS with local `model.onnx`
+- **Speech:** ACv5 (bundled heads + models) — wake, VAD, NeMo/Vosk/Whisper transcribe
+- **Voice:** PiperTTS int8 + ONNX Runtime 1.30 (local `models/piper/`)
 - **AI:** prefers local llama.cpp (ready for llamafile packaging)
-- Service worker skips caching on `localhost` / `127.0.0.1` / `file:`
+- **No external CDNs required** after clone
 
 ## Use
 
@@ -42,21 +42,18 @@ ZIP: https://github.com/76836/Akari-AIO/archive/refs/heads/main.zip
 ## Layout
 
 ```
-index.html              # full AkariNet UI (offline defaults)
-engine/                 # Audio Console adapter, VRM renderer, emotionEngine
-characters/akari/       # PiperTTS, Llama1B adapter, VRM4, response scripts
-models/vosk/            # vosk-model-small-en-us-0.15.tar.gz
-models/piper/           # model.onnx + ONNX Runtime + worker
-models/wake/            # (wake ONNXes also under engine/models/)
-images/                 # icons + banner
-vendor/                 # audioConsole-4.2.1.js
+index.html                 # full AkariNet UI (offline defaults → ACv5 + Piper int8)
+ACv5/                      # Audio Console v5 (drop-in from AkariNet-AudioConsole)
+engine/audioConsole-v5.js  # thin adapter → ./ACv5/
+characters/akari/PiperTTS-int8.js
+models/piper/              # int8 ONNX + config + worker + ORT 1.30 + phonemizer
+models/vosk/               # legacy vosk pack (also inside ACv5)
+engine/                    # VRM, emotionEngine, …
+vendor/                    # legacy ACv4 scripts (optional)
 ```
 
 Derived from [76836/Akari](https://github.com/76836/Akari) — curated offline subset, not a GitHub fork.
 
-
 ## llamafile builder
-
-Lives on the site (stream-to-disk, Akari-AIO UI pack):
 
 **https://76836.github.io/llamafile-builder.html**

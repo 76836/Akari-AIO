@@ -1,0 +1,75 @@
+version: "5.0"
+
+name: "Default ACv5 policy"
+description: "Wake -> listen -> transcribe, with continued conversation and always-on cache"
+
+globals:
+  silence_timeout_ms: 1600
+  default_listen_ms: 12000
+  keep_alive: true
+
+routes:
+  # Every frame goes to the rolling cache.
+  - name: always_cache
+    to: cache
+    when: always
+
+  # Every frame goes to the wake head.
+  - name: always_wake
+    to: wake
+    when: always
+
+  # After a wake event, voice-active frames go to transcribe until silence/timeout.
+  - name: post_wake_transcribe
+    to: transcribe
+    when:
+      after_event: wake
+      and: voice_active
+      until:
+        silence: 1600
+        timeout_ms: 12000
+    lead_in_ms: 320
+    settle_ms: 400
+    flags:
+      hold_until_okay: true
+      require_wake: true
+
+  # Continued conversation: bootstrapper re-arms listening after a reply.
+  - name: continued_listen
+    to: transcribe
+    when:
+      after_event: continued
+      and: voice_active
+      until:
+        silence: 1600
+        timeout_ms: 7000
+    lead_in_ms: 320
+    flags:
+      hold_until_okay: true
+
+  # Manual / push-to-talk.
+  - name: manual_listen
+    to: transcribe
+    when:
+      after_event: manual
+      and: voice_active
+      until:
+        silence: 1600
+        timeout_ms: 12000
+    lead_in_ms: 320
+    flags:
+      hold_until_okay: true
+
+events:
+  wake:
+    source: wake
+  continued:
+    source: bootstrapper
+  manual:
+    source: bootstrapper
+
+public:
+  - speech_detected
+  - wake
+  - transcript
+  - partial

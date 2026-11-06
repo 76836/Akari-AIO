@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AkariNet Audio Console v5 demo</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 780px; margin: 1.5rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
+  button, select { padding: .5rem .9rem; font-size: 1rem; }
+  #dot { width: 14px; height: 14px; border-radius: 50%; background: #888; display: inline-block; }
+  #dot.on { background: #2a2; }
+  #logs { font: .85rem ui-monospace, monospace; height: 34vh; overflow-y: auto; border: 1px solid #8886; padding: .6rem; }
+  .ok { color: #2a8; } .err { color: #d44; } .wake { color: #48f; } .dim { opacity: .7; }
+  pre { white-space: pre-wrap; font-size: .8rem; max-height: 16rem; overflow: auto; border: 1px solid #8886; padding: .5rem; display: none; }
+  #live { min-height: 1.4em; font-style: italic; opacity: .75; }
+  header { display: flex; align-items: center; gap: .8rem; }
+  header img { width: 64px; height: 64px; border-radius: 12px; }
+</style>
+</head>
+<body>
+<header><img src="icon.png" alt="Audio Console v5 logo"><h1>AkariNet Audio Console <small>v5.0.0</small></h1></header>
+<p class="dim">Everything runs locally from the bundled files (no network needed). Say <b>“Hey Akari”</b>, then speak, or press Listen. Serve this folder over http://localhost (see README).</p>
+
+<div class="row">
+  <select id="engine">
+    <option value="NeMo">NeMo (phrases + prosody)</option>
+    <option value="Vosk">Vosk (streaming)</option>
+  </select>
+  <select id="detail" title="NeMo prompt detail">
+    <option value="1">prompt detail 1</option><option value="2" selected>prompt detail 2</option>
+    <option value="3">prompt detail 3</option><option value="0">plain text only</option>
+  </select>
+  <button id="start">Start</button>
+  <button id="manual" disabled>Listen</button>
+  <button id="cancel" disabled>Cancel</button>
+  <label title="After the wake word, wait for the reply to finish before listening"><input type="checkbox" id="hold"> wait for reply</label>
+  <button id="done" disabled>Reply finished</button>
+  <span id="dot" title="speechDetected"></span>
+</div>
+<div class="row">
+  <select id="devices" disabled></select>
+  <button id="switch" disabled>Switch input</button>
+  <select id="thermal" disabled>
+    <option value="auto">thermal: auto</option><option value="normal">normal</option>
+    <option value="warm">warm</option><option value="hot">hot</option>
+  </select>
+</div>
+<div class="row">
+  <button id="oneshot" disabled>Transcribe last 10 s</button>
+  <button id="download" disabled>Download last 10 s</button>
+  <button id="policy" disabled>Show policy</button>
+  <button id="statusBtn" disabled>Show status</button>
+</div>
+<div id="live"></div>
+<pre id="info"></pre>
+<div id="logs"></div>
+
+<script type="module">
+import { AudioConsole } from './audioConsole-5.0.0.js';
+
+const $ = (id) => document.getElementById(id);
+const logs = $('logs'), info = $('info');
+const log = (msg, cls = '') => {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  logs.prepend(d);
+};
+const show = (obj) => { info.style.display = 'block'; info.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); };
+const enable = (on) => ['manual', 'cancel', 'devices', 'switch', 'thermal', 'oneshot', 'download', 'policy', 'statusBtn'].forEach((i) => { $(i).disabled = !on; });
+
+let ac = null;
+
+$('start').onclick = async () => {
+  if (ac) return;
+  $('start').disabled = true;
+  $('start').textContent = 'Loading...';
+  const detail = Number($('detail').value);
+  const waitReply = $('hold').checked;
+  ac = new AudioConsole({
+    debug: true,
+    continuedConversation: { enabled: true, listenMs: 7000 },
+    heads: {
+      read: { deviceIndex: 0 },
+      cache: { windowMs: 120000 },
+      wake: { threshold: 0.5 },
+      transcribe: { engine: $('engine').value, prompt: detail > 0 ? { detail } : false },
+      record: {},
+      ...(waitReply ? { split: { policy: { url: './policy/hold-for-reply.yaml' } } } : {})
+    }
+  });
+  ac.on('speechDetected', (d) => $('dot').classList.toggle('on', d.active));
+  ac.on('wake', (d) => log(`wake: ${d.keyword} (${d.score.toFixed(2)})`, 'wake'));
+  ac.on('partial', (d) => { $('live').textContent = d.text + ' …'; });
+  ac.on('transcript', (d) => {
+    $('live').textContent = '';
+    log(`transcript [${d.trigger}]: ${d.text}`, 'ok');
+    if (d.prompt) show(d.prompt);
+  });
+  ac.on('status', (d) => {
+    if (d.type === 'waiting') { $('done').disabled = false; log('waiting for the reply to finish (press "Reply finished" when AkariNet is done talking)', 'wake'); }
+    if (d.type === 'listening' || d.type === 'hold-timeout' || d.type === 'cancelled') $('done').disabled = true;
+    if (d.type !== 'scores') log(`status: ${JSON.stringify(d)}`, 'dim');
+  });
+  ac.on('error', (d) => log(`error: ${JSON.stringify(d)}`, 'err'));
+  try {
+    await ac.start();
+    $('start').textContent = 'Online';
+    enable(true);
+    const { index, devices } = await ac.listInputDevices();
+    $('devices').innerHTML = devices.map((d) => `<option value="${d.index}">${d.index}: ${d.label || 'input'}</option>`).join('');
+    $('devices').value = index;
+    log('ready: say "Hey Akari"', 'ok');
+  } catch (e) {
+    log(`start failed: ${e.message}`, 'err');
+    ac = null;
+    $('start').disabled = false;
+    $('start').textContent = 'Retry';
+  }
+};
+
+const guard = (fn) => async () => { try { await fn(); } catch (e) { log(e.message, 'err'); } };
+
+$('manual').onclick = guard(() => ac.arm('manual'));
+$('cancel').onclick = guard(() => ac.cancel());
+$('done').onclick = guard(() => ac.signal('reply_done'));
+$('switch').onclick = guard(async () => { await ac.switchInput(Number($('devices').value)); log('input switched', 'ok'); });
+$('thermal').onchange = () => ac.setThermal($('thermal').value === 'auto' ? null : $('thermal').value);
+$('oneshot').onclick = guard(async () => { log(`one-shot: ${await ac.transcribeCache({ fromMsAgo: 10000 }) || '(empty)'}`, 'ok'); });
+$('download').onclick = guard(() => ac.downloadRecording({ fromMsAgo: 10000 }));
+$('policy').onclick = guard(async () => show((await ac.getPolicy()).source));
+$('statusBtn').onclick = guard(async () => show(await ac.getStatus()));
+</script>
+</body>
+</html>
