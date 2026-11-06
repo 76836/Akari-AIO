@@ -126,12 +126,6 @@
   <section>
     <h2>Voice pipeline</h2>
     <label class="row">
-      <input type="checkbox" id="nonBlockingVad" />
-      <span><strong>--non-blocking-VAD</strong>
-        <span class="hint">After wake, feed all mic audio to STT. VAD only ends the utterance when you stop talking (does not gate which chunks reach recognition).</span>
-      </span>
-    </label>
-    <label class="row">
       <input type="checkbox" id="thinkingSignal" />
       <span><strong>Play signal when thinking</strong>
         <span class="hint">Marimba loop after transcription starts; fades when speech synthesis begins.</span>
@@ -163,8 +157,7 @@
     isOn('aio_noAudioConsole') || ls('selectedWakeScript') === 'null' || ls('selectedWakeScript') === 'off';
   document.getElementById('noVideo').checked =
     isOn('aio_noVideo') || ls('selectedAvatarScript') === 'null' || ls('selectedAvatarScript') === 'off';
-  document.getElementById('nonBlockingVad').checked = isOn('aio_nonBlockingVad');
-  document.getElementById('sleepAtNight').checked = isOn('aio_sleepAtNight');
+    document.getElementById('sleepAtNight').checked = isOn('aio_sleepAtNight');
   document.getElementById('thinkingSignal').checked = isOn('aio_thinkingSignal');
 
   document.getElementById('btnClose').onclick = function () {
@@ -180,17 +173,15 @@
   document.getElementById('btnSave').onclick = function () {
     const noAC = document.getElementById('noAudioConsole').checked;
     const noVid = document.getElementById('noVideo').checked;
-    const nbVad = document.getElementById('nonBlockingVad').checked;
-    const sleep = document.getElementById('sleepAtNight').checked;
+        const sleep = document.getElementById('sleepAtNight').checked;
     const signal = document.getElementById('thinkingSignal').checked;
 
     localStorage.setItem('aio_noAudioConsole', noAC ? '1' : '0');
     localStorage.setItem('aio_noVideo', noVid ? '1' : '0');
-    localStorage.setItem('aio_nonBlockingVad', nbVad ? '1' : '0');
-    localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
+        localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
     localStorage.setItem('aio_thinkingSignal', signal ? '1' : '0');
 
-    localStorage.setItem('selectedWakeScript', noAC ? 'null' : './engine/audioConsole.js');
+    localStorage.setItem('selectedWakeScript', noAC ? 'null' : './engine/audioConsole-v5.js');
     localStorage.setItem('selectedAvatarScript', noVid ? 'null' : './characters/akari/VRM4.js');
 
     try {

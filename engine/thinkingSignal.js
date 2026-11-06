@@ -1,8 +1,8 @@
 /**
- * Thinking indicator — minimal.
- * Start: akari:thinking-start (armed ASR about to run)
- * Stop:  akari:tts-start / speak() (spoken response begins)
- * Never stacks: one generation, kill previous before start.
+ * AIO thinking signal (marimba loop)
+ * Start: when "Akari is thinking..." typing status is shown
+ * Stop: when Piper / speak begins playing
+ * Independent of Audio Console version — does not touch wake scripts.
  */
 (function () {
   'use strict';
@@ -22,6 +22,7 @@
   var master = null;
   var timer = null;
   var gen = 0;
+  var active = false;
 
   function midi(n) {
     return 440 * Math.pow(2, (n - 69) / 12);
@@ -40,6 +41,7 @@
 
   function kill() {
     gen++;
+    active = false;
     if (timer) {
       clearTimeout(timer);
       timer = null;
@@ -79,28 +81,30 @@
 
   function start() {
     if (!enabled()) return;
+    if (active) return;
     kill();
+    active = true;
     var my = gen;
     var c = ensure();
     if (!c) return;
     var go = function () {
-      if (my !== gen) return;
+      if (my !== gen || !active) return;
       if (!master) return;
       try {
         master.gain.setValueAtTime(0.65, c.currentTime);
       } catch (_) {}
+      // lowMarimba-style loop
       var m = [0, 7, 3, 10, 7, 12, 3, 7];
       var i = 0;
       var nextT = c.currentTime + 0.08;
       function tick() {
-        if (my !== gen) return;
+        if (my !== gen || !active) return;
         var now = c.currentTime;
-        if (nextT < now - 0.05) nextT = now + 0.05;
-        while (nextT < now + 0.4) {
-          var f = midi(45 + m[i % 8] + (i % 32 >= 16 ? 5 : 0));
-          note(c, master, nextT, { f: f, dur: 0.5, vol: 0.75, a: 0.003 });
-          note(c, master, nextT, { type: 'triangle', f: f * 2, dur: 0.25, vol: 0.25, a: 0.002, lp: 2000 });
-          note(c, master, nextT, { f: f * 6, dur: 0.05, vol: 0.08, a: 0.001 });
+        while (nextT < now + 0.12) {
+          var f = midi(33 + m[i % 8] + (i % 32 >= 16 ? 5 : 0));
+          note(c, master, nextT, { f: f, dur: 0.5, vol: 0.7, a: 0.003 });
+          note(c, master, nextT, { type: 'triangle', f: f * 2, dur: 0.25, vol: 0.2, a: 0.002, lp: 1500 });
+          note(c, master, nextT, { f: f * 6, dur: 0.05, vol: 0.06, a: 0.001 });
           nextT += i % 8 === 7 ? 0.55 : 0.2;
           i++;
         }
@@ -114,13 +118,15 @@
   }
 
   function stop(ms) {
+    if (!active && !ctx) return;
     if (ms === 0) {
       kill();
       return;
     }
     var c = ctx;
     var my = gen;
-    var dur = (ms != null ? ms : 600) / 1000;
+    active = false;
+    var dur = (ms != null ? ms : 500) / 1000;
     if (c && master) {
       try {
         var t0 = c.currentTime;
@@ -130,14 +136,13 @@
       } catch (_) {}
       setTimeout(function () {
         if (my === gen) kill();
-      }, (ms != null ? ms : 600) + 50);
+      }, (ms != null ? ms : 500) + 50);
     } else {
       kill();
     }
     console.log('[thinkingSignal] off');
   }
 
-  // Unlock audio on first gesture / wake
   function unlock() {
     var c = ensure();
     if (c && c.state !== 'running') c.resume().catch(function () {});
@@ -145,19 +150,22 @@
   ['pointerdown', 'click', 'keydown', 'touchstart'].forEach(function (ev) {
     window.addEventListener(ev, unlock, { passive: true, capture: true });
   });
-  window.addEventListener('audioConsoleWakeSound', unlock);
 
   window.AioThinkingSignal = { start: start, stop: stop, kill: kill };
 
-  // Single start event from audio console when armed ASR runs
-  window.addEventListener('akari:thinking-start', start);
-  // Also accept processing as backup if thinking-start missed
-  window.addEventListener('audioConsoleProcessing', function () {
-    if (window.__ac41HadWakeForSignal || window.__ac41CommandArmed) start();
+  // Start when status shows typing / thinking
+  window.addEventListener('akari:typing', function (e) {
+    var name = e && e.detail && e.detail.name;
+    if (name) start();
+    else stop(400);
   });
-  // Stop only when spoken reply begins
+
+  // Stop when spoken reply begins (Piper / any TTS)
   window.addEventListener('akari:tts-start', function () {
-    stop(700);
+    stop(600);
+  });
+  window.addEventListener('akari:tts-end', function () {
+    /* thinking should already be stopped; no-op */
   });
 
   function wrapSpeak() {
@@ -169,16 +177,37 @@
       try {
         window.dispatchEvent(new CustomEvent('akari:tts-start'));
       } catch (_) {}
-      stop(700);
+      stop(600);
       return orig.apply(this, arguments);
     };
     window.speak.__aioSignalWrapped = true;
     return true;
   }
   if (!wrapSpeak()) {
-    var n = 0;
-    var id = setInterval(function () {
-      if (wrapSpeak() || ++n > 80) clearInterval(id);
-    }, 400);
+    var tries = 0;
+    var iv = setInterval(function () {
+      if (wrapSpeak() || ++tries > 40) clearInterval(iv);
+    }, 500);
   }
+
+  // PiperTTS-int8 may expose window.tts.speak
+  function wrapTts() {
+    if (!window.tts || typeof window.tts.speak !== 'function' || window.tts.speak.__aioSignalWrapped) {
+      return !!(window.tts && window.tts.speak);
+    }
+    var o = window.tts.speak.bind(window.tts);
+    window.tts.speak = function () {
+      try {
+        window.dispatchEvent(new CustomEvent('akari:tts-start'));
+      } catch (_) {}
+      stop(600);
+      return o.apply(null, arguments);
+    };
+    window.tts.speak.__aioSignalWrapped = true;
+    return true;
+  }
+  var ttries = 0;
+  var tiv = setInterval(function () {
+    if (wrapTts() || ++ttries > 60) clearInterval(tiv);
+  }, 500);
 })();

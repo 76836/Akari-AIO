@@ -696,7 +696,11 @@
                         `<iframe src="${url}" class="icemorphic icemorphic-dark windowstyle"></iframe><button class="icemorphic icemorphic-dark close-btn" onclick="app.ui.closeWindow()">Close Window</button>`;
                 },
                 closeWindow: () => document.getElementById('window-layer').innerHTML = '',
-                setTyping: (name) => { document.getElementById('status-area').innerText = name ? `${name} is thinking...` : ''; },
+                setTyping: (name) => {
+                    const el = document.getElementById('status-area');
+                    if (el) el.innerText = name ? `${name} is thinking...` : '';
+                    try { window.dispatchEvent(new CustomEvent('akari:typing', { detail: { name: name || null } })); } catch (_) {}
+                },
                 toggleChat: (forceState) => {
                     const box = document.getElementById('chat-box');
                     const btn = document.getElementById('chatToggle');
@@ -895,6 +899,7 @@
                     window.bubble_incoming(val);
                     box.value = '';
                     app.core.syncActionButton(true);
+                    if (trySelfDestruct(val)) return;
                     app.ui.setTyping('Akari');
                     if (val.toLowerCase().includes('settings')) {
                         app.ui.openWindow('./settings.html');
@@ -1048,10 +1053,43 @@
         function typing(tyname) { app.ui.setTyping(tyname); }
         function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
+
+        function trySelfDestruct(outcome) {
+            const text = String(outcome || '').toLowerCase();
+            if (!(text.includes('destruct') && text.includes('self') && text.length < 30)) return false;
+            console.log('the self destruct program has been launched');
+            const pass = /\b1\b|\bone\b/.test(text);
+            const say = (m) => {
+                try {
+                    if (typeof window.speak === 'function') window.speak(m);
+                    else if (window.tts && typeof window.tts.speak === 'function') window.tts.speak(m);
+                    else if (window.speechSynthesis) {
+                        const u = new SpeechSynthesisUtterance(m);
+                        window.speechSynthesis.speak(u);
+                    }
+                } catch (_) {}
+                try { if (window.app && app.core && app.core.appendBubble) app.core.appendBubble(m, 'responsetxt'); } catch (_) {}
+            };
+            if (!pass) {
+                say('passcode incorrect');
+                return true;
+            }
+            say('self destruct launched, goodbye.');
+            setTimeout(function () {
+                try { document.getElementById('html').innerHTML = ''; } catch (_) {}
+                try { console.clear(); } catch (_) {}
+            }, 1200);
+            return true;
+        }
+
         document.addEventListener('transcriptionComplete', (e) => {
             if (e.detail?.text) {
                 window.dispatchEvent(new CustomEvent('akari:user-input', { detail: { source: 'voice', value: e.detail.text } }));
                 app.core.appendBubble(e.detail.text, 'command');
+                if (trySelfDestruct(e.detail.text)) {
+                    app.ui.resetMic();
+                    return;
+                }
                 if (window.respond) window.respond(e.detail.text);
             }
             app.ui.resetMic();
