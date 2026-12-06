@@ -205,6 +205,25 @@
         }
         @keyframes borderAnim { 0% { border-color: red; } 100% { border-color: green; } }
         #overlay.fade-out { opacity: 0; pointer-events: none; }
+        
+        /* Experimental splash: full-height portrait + banner in the right gap */
+        html.akari-splash-loading #overlay {
+            background: #000; border: none; animation: none; height: 100vh; overflow: hidden;
+        }
+        html.akari-splash-loading #overlay > :not(.splash-portrait):not(.splash-banner) {
+            display: none !important;
+        }
+        html.akari-splash-loading .splash-portrait {
+            position: absolute; left: 0; top: 0; height: 100vh; width: auto; max-width: 85vw;
+            object-fit: cover; object-position: center top;
+        }
+        html.akari-splash-loading .splash-banner {
+            position: absolute; left: 92.5vw; top: 50%; width: 100vh; height: 15vw;
+            margin: 0; padding: 0; border: 0;
+            transform: translate(-50%, -50%) rotate(-90deg); transform-origin: center;
+            object-fit: contain;
+        }
+
         html.akari-skip-loading #overlay {
             display: none !important;
             opacity: 0 !important;
@@ -411,17 +430,23 @@
 </head>
 <body>
     <script>
-        // Experimental: skip boot overlay when enabled in settings
+        // Experimental: skip boot overlay / splash when enabled in settings
         try {
             if (localStorage.getItem('akari:skipLoadingScreen') === 'true') {
                 document.documentElement.classList.add('akari-skip-loading');
+            }
+            if (localStorage.getItem('akari:splashLoadingScreen') === 'true') {
+                document.documentElement.classList.add('akari-splash-loading');
             }
         } catch (e) {}
     </script>
 
     <div id="bkg-container"></div>
     <div id="avatar"></div>
-    <div id="overlay">
+        <div id="overlay">
+        <img class="splash-portrait" id="splashPortrait" alt="" src="./images/logo512.png" hidden>
+        <img class="splash-banner" id="splashBanner" alt="" src="./images/banner.png" hidden>
+
         <div class="console" id="boot-log" style="font-size: 1rem; color: #fff;"></div>
         <img src="./images/logo512.png" alt="Logo" style="position:fixed; top:50%; left:50%; transform:translate(-50%, -50%) scale(0.6);">
         <img src="./images/logo192.png" alt="Loading" style="position:fixed; top:65%; left:50%; transform:translate(-50%, -50%) scale(0.2);">
@@ -429,13 +454,62 @@
     <div id="legacy-anchor"><div id="messages"></div></div>
     <div id="notificationArea" aria-live="polite"></div>
     <div id="screensaver-container" aria-hidden="true"></div>
+    
+    <script>
+    (function () {
+        if (localStorage.getItem('akari:splashLoadingScreen') !== 'true') return;
+        var portrait = document.getElementById('splashPortrait');
+        var banner = document.getElementById('splashBanner');
+        if (portrait) portrait.hidden = false;
+        if (banner) banner.hidden = false;
+        function setPortrait(src) { if (portrait) portrait.src = src; }
+        var useEmotes = false;
+        try { useEmotes = localStorage.getItem('akari:splashUseEmotes') === 'true'; } catch (e) {}
+        if (useEmotes) {
+            fetch('./images/splash/manifest.json', { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var list = (data && data.images) || [];
+                    if (list.length) setPortrait('./images/splash/' + list[Math.floor(Math.random() * list.length)]);
+                })
+                .catch(function () {});
+        } else {
+            // random among splash folder if any, else logo
+            fetch('./images/splash/manifest.json', { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var list = (data && data.images) || [];
+                    if (list.length) setPortrait('./images/splash/' + list[Math.floor(Math.random() * list.length)]);
+                })
+                .catch(function () {});
+        }
+    })();
+    </script>
+
+    
+    <script>
+    (function () {
+      try {
+        var bg = localStorage.getItem('akari:aioChatBg');
+        if (bg) {
+          var box = document.getElementById('chat-box');
+          if (box) {
+            box.style.backgroundImage = 'url("' + bg.replace(/"/g, '\"') + '")';
+            box.style.backgroundSize = 'cover';
+            box.style.backgroundPosition = 'center';
+          }
+        }
+      } catch (e) {}
+    })();
+    </script>
+
     <div id="chat-box" class="icemorphic chat-box collapsed" style="border: none;" aria-live="polite">
         <div class="chat-header">
-            <button id="settingsButton" class="icemorphic toggle-btn" onclick="app.ui.openWindow('./settings.html')" aria-label="Open settings">⚙</button>
+            <button id="chatToggle" class="icemorphic toggle-btn" aria-label="Toggle Chat">+</button>
             <button id="historyButton" class="icemorphic toggle-btn" type="button" aria-label="Chat history" title="Chat history">☰</button>
             <div class="chat-title">loading...</div>
             <div class="chat-actions">
-                <button id="chatToggle" class="icemorphic toggle-btn" aria-label="Toggle Chat">+</button>
+                <button id="settingsButton" class="icemorphic toggle-btn" onclick="app.ui.openWindow('./settings.html')" aria-label="Open settings">⚙</button>
             </div>
         </div>
         <div id="messages-container" role="log"></div>

@@ -7,9 +7,9 @@
     <script type="importmap">
         {
             "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-                "@pixiv/three-vrm": "https://unpkg.com/@pixiv/three-vrm@3.0.0/lib/three-vrm.module.js"
+                "three": "../vendor/three/three.module.js",
+                "three/addons/": "../vendor/three/examples/jsm/",
+                "@pixiv/three-vrm": "../vendor/three-vrm/three-vrm.module.js"
             }
         }
     </script>
@@ -39,7 +39,6 @@
     </div>
     <div id="loading">init</div>
     <div id="debug">System Standby</div>
-    <!-- CDN pin of last known-good engine (pre-PLACEHOLDER). Local main.js restored separately. -->
     <script type="module" src="./AkariNet-VRM-v2-main.js"></script>
     <script type="module">
       // Force clear alpha 0 after CDN engine initializes (wallpaper must show through)

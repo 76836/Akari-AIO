@@ -5,107 +5,106 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Akari-AIO Settings</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap');
   :root {
     color-scheme: dark;
-    --bg: #070b12;
-    --bg2: #0c1220;
-    --panel: rgba(12, 18, 32, 0.92);
-    --text: #e6f4ff;
-    --muted: #7f95b5;
-    --accent: #00e5c0;
-    --accent2: #6c8cff;
-    --danger: #ff5c7a;
-    --border: rgba(0, 229, 192, 0.18);
-    --glow: rgba(0, 229, 192, 0.12);
+    --bg: #050505;
+    --bg2: #0a0a12;
+    --card: rgba(12, 14, 22, 0.92);
+    --cyan: #00b4b4;
+    --cyan-bright: #00e8e8;
+    --text: #f0f0f0;
+    --text-dim: rgba(255,255,255,0.55);
+    --accent-glow: rgba(0, 180, 180, 0.25);
+    --danger: #a33;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: "Segoe UI", system-ui, sans-serif;
-    background:
-      radial-gradient(900px 400px at 10% -10%, rgba(108, 140, 255, 0.12), transparent 55%),
-      radial-gradient(700px 360px at 100% 0%, rgba(0, 229, 192, 0.08), transparent 50%),
-      linear-gradient(180deg, var(--bg), var(--bg2));
+  html, body {
+    height: 100%; width: 100%; margin: 0; padding: 0;
+    background: linear-gradient(180deg, var(--bg), var(--bg2));
     color: var(--text);
-    padding: 18px 16px 28px;
-    max-width: 480px;
+    font-family: 'Orbitron', system-ui, sans-serif;
+  }
+  body {
+    display: flex; flex-direction: column;
+    padding: 0 0 28px;
+    max-width: 560px;
     margin-inline: auto;
     min-height: 100vh;
   }
-  h1 {
-    font-size: 1.2rem;
-    margin: 0 0 4px;
+  .title {
+    font-size: clamp(1.15rem, 5.5vw, 2rem);
+    color: var(--cyan-bright);
+    margin: 18px 0 8px; text-align: center;
+    text-shadow: 0 0 12px var(--accent-glow);
     letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-weight: 700;
   }
-  h1 span { color: var(--accent); }
-  p.sub { color: var(--muted); font-size: .84rem; margin: 0 0 18px; line-height: 1.4; }
+  .subtitle {
+    text-align: center; font-size: 0.7rem; color: var(--text-dim);
+    margin: 0 16px 16px; line-height: 1.4;
+    font-family: system-ui, sans-serif; letter-spacing: 0.02em;
+  }
+  section, details {
+    background: var(--card); margin: 0; width: 100%;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
   section {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px 14px 12px;
-    margin-bottom: 12px;
-    box-shadow: 0 0 0 1px rgba(108, 140, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.35);
+    padding: 14px 20px 12px;
   }
-  section h2 {
-    font-size: .78rem;
+  section h2, summary {
+    font-size: clamp(0.85rem, 3.8vw, 1.05rem);
     margin: 0 0 10px;
-    color: var(--accent);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.04em;
   }
   label.row {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 11px 0;
-    cursor: pointer;
-    font-size: .92rem;
-    line-height: 1.35;
+    display: flex; align-items: flex-start; gap: 12px;
+    margin: 12px 0; cursor: pointer;
+    font-size: 0.88rem; line-height: 1.35;
+    font-family: system-ui, sans-serif;
   }
   label.row input {
-    margin-top: 3px;
-    accent-color: var(--accent);
-    width: 16px;
-    height: 16px;
+    margin-top: 3px; accent-color: var(--cyan-bright);
+    width: 16px; height: 16px; flex-shrink: 0;
   }
   label.row strong {
-    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-    font-size: .88rem;
-    color: #c8fff3;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.86rem; color: var(--cyan-bright);
   }
-  .hint { display: block; color: var(--muted); font-size: .76rem; margin-top: 3px; }
-  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  .hint { display: block; color: var(--text-dim); font-size: 0.75rem; margin-top: 3px; }
+  .actions {
+    display: flex; gap: 10px; margin: 18px 16px 0; position: sticky; bottom: 12px;
+  }
   button {
-    flex: 1;
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    font-weight: 600;
-    font-size: .9rem;
-    cursor: pointer;
-    letter-spacing: 0.02em;
+    flex: 1; padding: 12px 14px; border-radius: 0;
+    border: 1px solid rgba(0, 232, 232, 0.35);
+    font-weight: 700; font-size: 0.85rem; cursor: pointer;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    font-family: 'Orbitron', system-ui, sans-serif;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
   }
   .save {
-    background: linear-gradient(135deg, #00c9a8, #2f6bff);
-    color: #041018;
-    border-color: rgba(0, 229, 192, 0.35);
+    background: linear-gradient(135deg, rgba(0,180,180,0.85), rgba(0,80,120,0.9));
+    color: #fff;
   }
-  .save:hover { filter: brightness(1.08); }
+  .save:hover { filter: brightness(1.1); box-shadow: 0 0 16px var(--accent-glow); }
   .close {
-    background: rgba(15, 23, 42, 0.9);
+    background: rgba(20, 20, 28, 0.95);
     color: var(--text);
-    border-color: rgba(148, 163, 184, 0.25);
+    border-color: rgba(255,255,255,0.18);
   }
-  .close:hover { border-color: var(--accent2); }
+  .close:hover { border-color: var(--cyan-bright); }
+  .file-row { margin: 10px 0 4px; font-family: system-ui, sans-serif; font-size: 0.85rem; }
+  .file-row input[type=file] { width: 100%; margin-top: 6px; color: var(--text-dim); }
+  .preview {
+    margin-top: 8px; width: 100%; max-height: 120px; object-fit: cover;
+    border: 1px solid rgba(255,255,255,0.12); display: none;
+  }
 </style>
 </head>
 <body>
-  <h1>Akari<span>-AIO</span> Settings</h1>
-  <p class="sub">Performance &amp; voice flags. Module changes apply on reload.</p>
+  <div class="title">Akari-AIO Settings</div>
+  <p class="subtitle">Performance, voice, loading screens &amp; chat. Module changes apply on reload.</p>
 
   <section>
     <h2>Performance</h2>
@@ -143,6 +142,45 @@
     </label>
   </section>
 
+
+  <section>
+    <h2>Loading screen</h2>
+    <label class="row">
+      <input type="checkbox" id="skipLoading" />
+      <span><strong>Skip loading screen</strong>
+        <span class="hint">Hide the classic boot overlay on start.</span>
+      </span>
+    </label>
+    <label class="row">
+      <input type="checkbox" id="splashLoading" />
+      <span><strong>Image splash screen</strong>
+        <span class="hint">Experimental: full-height portrait + sideways banner (classic logo/gif hidden).</span>
+      </span>
+    </label>
+    <label class="row">
+      <input type="checkbox" id="splashEmotes" />
+      <span><strong>Splash uses emote images</strong>
+        <span class="hint">Pick a random image from images/splash (emote set).</span>
+      </span>
+    </label>
+  </section>
+
+  <section>
+    <h2>Chat appearance</h2>
+    <div class="file-row">
+      Custom chat background
+      <span class="hint">Stored locally. Applied to the chat panel only.</span>
+      <input type="file" id="chatBgFile" accept="image/*" />
+      <img id="chatBgPreview" class="preview" alt="Preview" />
+    </div>
+    <label class="row">
+      <input type="checkbox" id="clearChatBg" />
+      <span><strong>Clear custom background</strong>
+        <span class="hint">Remove uploaded chat background on save.</span>
+      </span>
+    </label>
+  </section>
+
   <div class="actions">
     <button type="button" class="close" id="btnClose">Close</button>
     <button type="button" class="save" id="btnSave">Save &amp; reload</button>
@@ -157,8 +195,27 @@
     isOn('aio_noAudioConsole') || ls('selectedWakeScript') === 'null' || ls('selectedWakeScript') === 'off';
   document.getElementById('noVideo').checked =
     isOn('aio_noVideo') || ls('selectedAvatarScript') === 'null' || ls('selectedAvatarScript') === 'off';
-    document.getElementById('sleepAtNight').checked = isOn('aio_sleepAtNight');
+  document.getElementById('sleepAtNight').checked = isOn('aio_sleepAtNight');
   document.getElementById('thinkingSignal').checked = isOn('aio_thinkingSignal');
+  document.getElementById('skipLoading').checked = ls('akari:skipLoadingScreen') === 'true';
+  document.getElementById('splashLoading').checked = ls('akari:splashLoadingScreen') === 'true';
+  document.getElementById('splashEmotes').checked = ls('akari:splashUseEmotes') === 'true';
+  try {
+    const bg = ls('akari:aioChatBg');
+    const prev = document.getElementById('chatBgPreview');
+    if (bg && prev) { prev.src = bg; prev.style.display = 'block'; }
+  } catch (e) {}
+  document.getElementById('chatBgFile').addEventListener('change', function (e) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      window.__aioChatBgPending = reader.result;
+      const prev = document.getElementById('chatBgPreview');
+      if (prev) { prev.src = reader.result; prev.style.display = 'block'; }
+    };
+    reader.readAsDataURL(f);
+  });
 
   document.getElementById('btnClose').onclick = function () {
     try {
@@ -173,13 +230,26 @@
   document.getElementById('btnSave').onclick = function () {
     const noAC = document.getElementById('noAudioConsole').checked;
     const noVid = document.getElementById('noVideo').checked;
-        const sleep = document.getElementById('sleepAtNight').checked;
+    const sleep = document.getElementById('sleepAtNight').checked;
     const signal = document.getElementById('thinkingSignal').checked;
+    const skipL = document.getElementById('skipLoading').checked;
+    const splash = document.getElementById('splashLoading').checked;
+    const emotes = document.getElementById('splashEmotes').checked;
+    const clearBg = document.getElementById('clearChatBg').checked;
 
     localStorage.setItem('aio_noAudioConsole', noAC ? '1' : '0');
     localStorage.setItem('aio_noVideo', noVid ? '1' : '0');
-        localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
+    localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
     localStorage.setItem('aio_thinkingSignal', signal ? '1' : '0');
+    localStorage.setItem('akari:skipLoadingScreen', skipL ? 'true' : 'false');
+    localStorage.setItem('akari:splashLoadingScreen', splash ? 'true' : 'false');
+    localStorage.setItem('akari:splashUseEmotes', emotes ? 'true' : 'false');
+
+    if (clearBg) {
+      localStorage.removeItem('akari:aioChatBg');
+    } else if (window.__aioChatBgPending) {
+      localStorage.setItem('akari:aioChatBg', window.__aioChatBgPending);
+    }
 
     localStorage.setItem('selectedWakeScript', noAC ? 'null' : './engine/audioConsole-v5.js');
     localStorage.setItem('selectedAvatarScript', noVid ? 'null' : './characters/akari/VRM4.js');
