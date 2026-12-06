@@ -96,6 +96,37 @@
   .close:hover { border-color: var(--cyan-bright); }
   .file-row { margin: 10px 0 4px; font-family: system-ui, sans-serif; font-size: 0.85rem; }
   .file-row input[type=file] { width: 100%; margin-top: 6px; color: var(--text-dim); }
+  .chat-bg-card {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 12px; border: 1px solid rgba(0, 232, 232, 0.22);
+    background: rgba(0, 0, 0, 0.28);
+  }
+  .chat-bg-preview-wrap {
+    position: relative; width: 100%; height: 120px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: repeating-conic-gradient(#1a1a22 0% 25%, #121218 0% 50%) 50% / 16px 16px;
+    overflow: hidden;
+  }
+  .chat-bg-preview-wrap img {
+    width: 100%; height: 100%; object-fit: cover; display: none;
+  }
+  .chat-bg-preview-wrap img.show { display: block; }
+  .chat-bg-placeholder {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: var(--text-dim); font-family: system-ui, sans-serif; font-size: 0.8rem;
+  }
+  .chat-bg-placeholder.hide { display: none; }
+  .chat-bg-actions { display: flex; gap: 10px; }
+  .chat-bg-pick, .chat-bg-clear {
+    flex: 1; text-align: center; padding: 10px 12px; cursor: pointer;
+    font-family: 'Orbitron', system-ui, sans-serif; font-size: 0.72rem;
+    letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700;
+    border: 1px solid rgba(0, 232, 232, 0.35); color: #fff;
+    background: rgba(0, 100, 110, 0.45);
+  }
+  .chat-bg-clear {
+    background: rgba(40, 20, 20, 0.9); border-color: rgba(255,120,120,0.35);
+  }
   .preview {
     margin-top: 8px; width: 100%; max-height: 120px; object-fit: cover;
     border: 1px solid rgba(255,255,255,0.12); display: none;
@@ -167,18 +198,18 @@
 
   <section>
     <h2>Chat appearance</h2>
-    <div class="file-row">
-      Custom chat background
-      <span class="hint">Stored locally. Applied to the chat panel only.</span>
-      <input type="file" id="chatBgFile" accept="image/*" />
-      <img id="chatBgPreview" class="preview" alt="Preview" />
+    <p class="hint" style="margin:0 0 12px;font-family:system-ui,sans-serif;">Background image for the chat panel only. Saved in this browser.</p>
+    <div class="chat-bg-card">
+      <div class="chat-bg-preview-wrap">
+        <img id="chatBgPreview" alt="" />
+        <div class="chat-bg-placeholder" id="chatBgPlaceholder">No image</div>
+      </div>
+      <div class="chat-bg-actions">
+        <label class="chat-bg-pick" for="chatBgFile">Choose image</label>
+        <input type="file" id="chatBgFile" accept="image/*" hidden />
+        <button type="button" class="chat-bg-clear" id="btnClearChatBg">Remove</button>
+      </div>
     </div>
-    <label class="row">
-      <input type="checkbox" id="clearChatBg" />
-      <span><strong>Clear custom background</strong>
-        <span class="hint">Remove uploaded chat background on save.</span>
-      </span>
-    </label>
   </section>
 
   <div class="actions">
@@ -200,22 +231,44 @@
   document.getElementById('skipLoading').checked = ls('akari:skipLoadingScreen') === 'true';
   document.getElementById('splashLoading').checked = ls('akari:splashLoadingScreen') === 'true';
   document.getElementById('splashEmotes').checked = ls('akari:splashUseEmotes') === 'true';
+  function showChatBgPreview(src) {
+    const prev = document.getElementById('chatBgPreview');
+    const ph = document.getElementById('chatBgPlaceholder');
+    if (!prev) return;
+    if (src) {
+      prev.src = src;
+      prev.classList.add('show');
+      if (ph) ph.classList.add('hide');
+    } else {
+      prev.removeAttribute('src');
+      prev.classList.remove('show');
+      if (ph) ph.classList.remove('hide');
+    }
+  }
   try {
     const bg = ls('akari:aioChatBg');
-    const prev = document.getElementById('chatBgPreview');
-    if (bg && prev) { prev.src = bg; prev.style.display = 'block'; }
+    if (bg) showChatBgPreview(bg);
   } catch (e) {}
+  window.__aioChatBgClear = false;
   document.getElementById('chatBgFile').addEventListener('change', function (e) {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     const reader = new FileReader();
     reader.onload = function () {
       window.__aioChatBgPending = reader.result;
-      const prev = document.getElementById('chatBgPreview');
-      if (prev) { prev.src = reader.result; prev.style.display = 'block'; }
+      window.__aioChatBgClear = false;
+      showChatBgPreview(reader.result);
     };
     reader.readAsDataURL(f);
   });
+  document.getElementById('btnClearChatBg').onclick = function () {
+    window.__aioChatBgPending = null;
+    window.__aioChatBgClear = true;
+    showChatBgPreview(null);
+    const input = document.getElementById('chatBgFile');
+    if (input) input.value = '';
+  };
+
 
   document.getElementById('btnClose').onclick = function () {
     try {
@@ -235,8 +288,6 @@
     const skipL = document.getElementById('skipLoading').checked;
     const splash = document.getElementById('splashLoading').checked;
     const emotes = document.getElementById('splashEmotes').checked;
-    const clearBg = document.getElementById('clearChatBg').checked;
-
     localStorage.setItem('aio_noAudioConsole', noAC ? '1' : '0');
     localStorage.setItem('aio_noVideo', noVid ? '1' : '0');
     localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
@@ -245,7 +296,7 @@
     localStorage.setItem('akari:splashLoadingScreen', splash ? 'true' : 'false');
     localStorage.setItem('akari:splashUseEmotes', emotes ? 'true' : 'false');
 
-    if (clearBg) {
+    if (window.__aioChatBgClear) {
       localStorage.removeItem('akari:aioChatBg');
     } else if (window.__aioChatBgPending) {
       localStorage.setItem('akari:aioChatBg', window.__aioChatBgPending);

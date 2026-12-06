@@ -11,7 +11,7 @@ if (params.has('debug')) {
 }
 
 const PARAMS = {
-    performance: { pixelRatio: window.devicePixelRatio || 0.5, antialias: true },
+    performance: { pixelRatio: (window.devicePixelRatio || 1) * 0.5, antialias: true },
     motion: { lookSpeed: 1.2, idleTimeout: 1.5, maxNeckY: 0.8, maxNeckX: 0.4, maxSpineY: 0.25 },
     eye: { minIntensity: 0.125, maxIntensity: 0.248, minSpeed: 0.1, maxSpeed: 2.0, limit: 0.5 },
     idle: { rangeX: 0.6, rangeY: 0.35, minHold: 2.0, maxHold: 5.0, transitionSpeed: [0.1, 0.8] },

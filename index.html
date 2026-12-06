@@ -448,8 +448,8 @@
         <img class="splash-banner" id="splashBanner" alt="" src="./images/banner.png" hidden>
 
         <div class="console" id="boot-log" style="font-size: 1rem; color: #fff;"></div>
-        <img src="./images/logo512.png" alt="Logo" style="position:fixed; top:50%; left:50%; transform:translate(-50%, -50%) scale(0.6);">
-        <img src="./images/logo192.png" alt="Loading" style="position:fixed; top:65%; left:50%; transform:translate(-50%, -50%) scale(0.2);">
+        <img src="./images/logo512.png" alt="Logo" class="classic-logo" style="position:fixed; top:50%; left:50%; transform:translate(-50%, -50%) scale(0.6);">
+        <img src="./images/loading.gif" alt="Loading" class="classic-loading" style="position:fixed; top:65%; left:50%; transform:translate(-50%, -50%) scale(0.2);">
     </div>
     <div id="legacy-anchor"><div id="messages"></div></div>
     <div id="notificationArea" aria-live="polite"></div>
@@ -485,35 +485,46 @@
         }
     })();
     </script>
-
-    
-    <script>
-    (function () {
-      try {
-        var bg = localStorage.getItem('akari:aioChatBg');
-        if (bg) {
-          var box = document.getElementById('chat-box');
-          if (box) {
-            box.style.backgroundImage = 'url("' + bg.replace(/"/g, '\"') + '")';
-            box.style.backgroundSize = 'cover';
-            box.style.backgroundPosition = 'center';
-          }
-        }
-      } catch (e) {}
-    })();
-    </script>
-
     <div id="chat-box" class="icemorphic chat-box collapsed" style="border: none;" aria-live="polite">
         <div class="chat-header">
-            <button id="chatToggle" class="icemorphic toggle-btn" aria-label="Toggle Chat">+</button>
             <button id="historyButton" class="icemorphic toggle-btn" type="button" aria-label="Chat history" title="Chat history">☰</button>
+            <button id="settingsButton" class="icemorphic toggle-btn" onclick="app.ui.openWindow('./settings.html')" aria-label="Open settings">⚙</button>
             <div class="chat-title">loading...</div>
             <div class="chat-actions">
-                <button id="settingsButton" class="icemorphic toggle-btn" onclick="app.ui.openWindow('./settings.html')" aria-label="Open settings">⚙</button>
+                <button id="chatToggle" class="icemorphic toggle-btn" aria-label="Toggle Chat">+</button>
             </div>
         </div>
         <div id="messages-container" role="log"></div>
     </div>
+
+
+    <script>
+    (function applyAioChatBg() {
+      function paint() {
+        try {
+          var bg = localStorage.getItem('akari:aioChatBg');
+          var box = document.getElementById('chat-box');
+          if (!box) return;
+          if (!bg) {
+            box.style.removeProperty('background-image');
+            box.style.removeProperty('background-size');
+            box.style.removeProperty('background-position');
+            box.style.removeProperty('background-color');
+            return;
+          }
+          // .chat-box uses background shorthand — override pieces explicitly
+          box.style.setProperty('background-color', 'rgba(15, 23, 42, 0.55)', 'important');
+          box.style.setProperty('background-image', 'url(' + JSON.stringify(bg) + ')', 'important');
+          box.style.setProperty('background-size', 'cover', 'important');
+          box.style.setProperty('background-position', 'center', 'important');
+          box.style.setProperty('background-repeat', 'no-repeat', 'important');
+        } catch (e) { console.warn('[AIO] chat bg', e); }
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
+      else paint();
+      window.AkariAioApplyChatBg = paint;
+    })();
+    </script>
 
     <div id="hist-backdrop" aria-hidden="true"></div>
     <aside id="chat-history-sidebar" aria-label="Chat history">
