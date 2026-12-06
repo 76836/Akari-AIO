@@ -197,9 +197,30 @@
   </section>
 
   <section>
-    <h2>Chat appearance</h2>
-    <p class="hint" style="margin:0 0 12px;font-family:system-ui,sans-serif;">Background image for the chat panel only. Saved in this browser.</p>
+    <h2>Page background</h2>
+    <p class="hint" style="margin:0 0 12px;font-family:system-ui,sans-serif;">Full-screen background behind the avatar. Replaces the old iframe wallpaper when set.</p>
     <div class="chat-bg-card">
+      <div class="chat-bg-preview-wrap">
+        <img id="pageBgPreview" alt="" />
+        <div class="chat-bg-placeholder" id="pageBgPlaceholder">No image</div>
+      </div>
+      <div class="chat-bg-actions">
+        <label class="chat-bg-pick" for="pageBgFile">Choose image</label>
+        <input type="file" id="pageBgFile" accept="image/*" hidden />
+        <button type="button" class="chat-bg-clear" id="btnClearPageBg">Remove</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Chat panel background</h2>
+    <label class="row">
+      <input type="checkbox" id="chatBgEnabled" />
+      <span><strong>Custom chat background</strong>
+        <span class="hint">Off by default — chat keeps the normal glass panel. Enable to use an image on the chat box only.</span>
+      </span>
+    </label>
+    <div class="chat-bg-card" id="chatBgCard" style="opacity:0.45;pointer-events:none;">
       <div class="chat-bg-preview-wrap">
         <img id="chatBgPreview" alt="" />
         <div class="chat-bg-placeholder" id="chatBgPlaceholder">No image</div>
@@ -231,9 +252,9 @@
   document.getElementById('skipLoading').checked = ls('akari:skipLoadingScreen') === 'true';
   document.getElementById('splashLoading').checked = ls('akari:splashLoadingScreen') === 'true';
   document.getElementById('splashEmotes').checked = ls('akari:splashUseEmotes') === 'true';
-  function showChatBgPreview(src) {
-    const prev = document.getElementById('chatBgPreview');
-    const ph = document.getElementById('chatBgPlaceholder');
+  function showPreview(imgId, phId, src) {
+    const prev = document.getElementById(imgId);
+    const ph = document.getElementById(phId);
     if (!prev) return;
     if (src) {
       prev.src = src;
@@ -245,11 +266,43 @@
       if (ph) ph.classList.remove('hide');
     }
   }
+  function syncChatBgCard() {
+    const on = document.getElementById('chatBgEnabled').checked;
+    const card = document.getElementById('chatBgCard');
+    if (!card) return;
+    card.style.opacity = on ? '1' : '0.45';
+    card.style.pointerEvents = on ? 'auto' : 'none';
+  }
   try {
-    const bg = ls('akari:aioChatBg');
-    if (bg) showChatBgPreview(bg);
+    const pageBg = ls('akari:aioPageBg');
+    if (pageBg) showPreview('pageBgPreview', 'pageBgPlaceholder', pageBg);
+    const chatBg = ls('akari:aioChatBg');
+    if (chatBg) showPreview('chatBgPreview', 'chatBgPlaceholder', chatBg);
   } catch (e) {}
+  document.getElementById('chatBgEnabled').checked = ls('akari:aioChatBgEnabled') === 'true';
+  syncChatBgCard();
+  document.getElementById('chatBgEnabled').addEventListener('change', syncChatBgCard);
+
+  window.__aioPageBgClear = false;
   window.__aioChatBgClear = false;
+  document.getElementById('pageBgFile').addEventListener('change', function (e) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      window.__aioPageBgPending = reader.result;
+      window.__aioPageBgClear = false;
+      showPreview('pageBgPreview', 'pageBgPlaceholder', reader.result);
+    };
+    reader.readAsDataURL(f);
+  });
+  document.getElementById('btnClearPageBg').onclick = function () {
+    window.__aioPageBgPending = null;
+    window.__aioPageBgClear = true;
+    showPreview('pageBgPreview', 'pageBgPlaceholder', null);
+    const input = document.getElementById('pageBgFile');
+    if (input) input.value = '';
+  };
   document.getElementById('chatBgFile').addEventListener('change', function (e) {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
@@ -257,14 +310,14 @@
     reader.onload = function () {
       window.__aioChatBgPending = reader.result;
       window.__aioChatBgClear = false;
-      showChatBgPreview(reader.result);
+      showPreview('chatBgPreview', 'chatBgPlaceholder', reader.result);
     };
     reader.readAsDataURL(f);
   });
   document.getElementById('btnClearChatBg').onclick = function () {
     window.__aioChatBgPending = null;
     window.__aioChatBgClear = true;
-    showChatBgPreview(null);
+    showPreview('chatBgPreview', 'chatBgPlaceholder', null);
     const input = document.getElementById('chatBgFile');
     if (input) input.value = '';
   };
@@ -296,6 +349,20 @@
     localStorage.setItem('akari:splashLoadingScreen', splash ? 'true' : 'false');
     localStorage.setItem('akari:splashUseEmotes', emotes ? 'true' : 'false');
 
+    if (window.__aioPageBgClear) {
+      localStorage.removeItem('akari:aioPageBg');
+      // If BKG was a data URL from a previous upload, clear it so iframe default can return
+      try {
+        const cur = localStorage.getItem('selectedBKGURL') || '';
+        if (/^data:image\//i.test(cur)) localStorage.removeItem('selectedBKGURL');
+      } catch (_) {}
+    } else if (window.__aioPageBgPending) {
+      localStorage.setItem('akari:aioPageBg', window.__aioPageBgPending);
+      // Prefer image path in legacy key so other code paths stay consistent
+      localStorage.setItem('selectedBKGURL', window.__aioPageBgPending);
+    }
+
+    localStorage.setItem('akari:aioChatBgEnabled', document.getElementById('chatBgEnabled').checked ? 'true' : 'false');
     if (window.__aioChatBgClear) {
       localStorage.removeItem('akari:aioChatBg');
     } else if (window.__aioChatBgPending) {

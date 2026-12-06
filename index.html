@@ -502,13 +502,15 @@
     (function applyAioChatBg() {
       function paint() {
         try {
-          var bg = localStorage.getItem('akari:aioChatBg');
           var box = document.getElementById('chat-box');
           if (!box) return;
-          if (!bg) {
+          var enabled = localStorage.getItem('akari:aioChatBgEnabled') === 'true';
+          var bg = localStorage.getItem('akari:aioChatBg');
+          if (!enabled || !bg) {
             box.style.removeProperty('background-image');
             box.style.removeProperty('background-size');
             box.style.removeProperty('background-position');
+            box.style.removeProperty('background-repeat');
             box.style.removeProperty('background-color');
             return;
           }
@@ -874,7 +876,10 @@
                 },
 
                 loadBackground: () => {
-                    const url = app.config.modules.bg;
+                    // Prefer uploaded page image; fall back to selectedBKGURL (may still be iframe URL)
+                    let url = '';
+                    try { url = localStorage.getItem('akari:aioPageBg') || ''; } catch (_) {}
+                    if (!url) url = app.config.modules.bg || '';
                     const el = document.getElementById('bkg-container');
                     if (!el) return;
                     el.innerHTML = '';
@@ -882,12 +887,15 @@
                     el.style.backgroundSize = '';
                     el.style.backgroundPosition = '';
                     el.style.backgroundRepeat = '';
+                    el.style.backgroundColor = '';
                     if (!url) return;
-                    if (/\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(url)) {
-                        el.style.backgroundImage = 'url("' + url + '")';
+                    const isImage = /^data:image\//i.test(url) || /\.(jpg|jpeg|png|gif|webp|avif|bmp)(\?|$)/i.test(url);
+                    if (isImage) {
+                        el.style.backgroundImage = 'url(' + JSON.stringify(url) + ')';
                         el.style.backgroundSize = 'cover';
                         el.style.backgroundPosition = 'center center';
                         el.style.backgroundRepeat = 'no-repeat';
+                        el.style.backgroundColor = '#000';
                     } else {
                         const f = document.createElement('iframe');
                         f.src = url;
