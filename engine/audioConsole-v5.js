@@ -320,9 +320,17 @@
     try {
       window.dispatchEvent(
         new CustomEvent('transcriptionComplete', {
-          detail: Object.assign({ text: t, transcript: t }, meta || {})
+          detail: Object.assign({ text: t, transcript: t, __fromAcv5: true }, meta || {})
         })
       );
+      try {
+        document.dispatchEvent(
+          new CustomEvent('transcriptionComplete', {
+            detail: Object.assign({ text: t, transcript: t, __fromAcv5: true }, meta || {}),
+            bubbles: true
+          })
+        );
+      } catch (_) {}
     } catch (_) {}
     try {
       window.dispatchEvent(new CustomEvent('audioConsoleResult', { detail: { text: t } }));

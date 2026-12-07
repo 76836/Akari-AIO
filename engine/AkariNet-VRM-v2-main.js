@@ -128,7 +128,22 @@ function clearAllPills() {
     if (teleport.meshBack) teleport.meshBack.count = 0;
 }
 
+function vrmTeleportDisabled() {
+    try { return localStorage.getItem('akari:vrmNoTeleport') === 'true'; } catch (_) { return false; }
+}
+
 function startTeleportPart1() {
+    if (vrmTeleportDisabled()) {
+        teleport.active = false;
+        teleport.vrmHidden = false;
+        teleport.vrmReady = true;
+        if (currentVrm) currentVrm.scene.visible = true;
+        const ui = document.getElementById('ui'); const dbg = document.getElementById('debug');
+        if (ui) ui.classList.add('revealed');
+        if (dbg) dbg.classList.add('revealed');
+        return;
+    }
+
     teleport.active = true; teleport.direction = 'in'; teleport.phase = 1; teleport.t = 0;
     teleport.intensity = 0; teleport.flash = 0; teleport.spawnAcc = 0;
     teleport.vrmHidden = true; teleport.vrmReady = false; clearAllPills();
@@ -156,6 +171,10 @@ function startTeleportPart2() {
 window.startPart2 = startTeleportPart2;
 
 function startTeleportOut() {
+    if (vrmTeleportDisabled()) {
+        // skip out animation — still allow hibernate hide if requested later
+        return;
+    }
     if (teleport.hibernating || (teleport.active && teleport.direction === 'out')) return;
     teleport.direction = 'out'; teleport.active = true; teleport.phase = 1; teleport.t = 0;
     teleport.intensity = 0; teleport.flash = 0; teleport.spawnAcc = 0; teleport.vrmReady = true;

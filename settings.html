@@ -138,6 +138,16 @@
   <p class="subtitle">Performance, voice, loading screens &amp; chat. Module changes apply on reload.</p>
 
   <section>
+    <h2>Avatar</h2>
+    <label class="row">
+      <input type="checkbox" id="vrmNoTeleport" />
+      <span><strong>Disable teleport animation</strong>
+        <span class="hint">Skip VRM in/out particle teleport; avatar appears/hides immediately.</span>
+      </span>
+    </label>
+  </section>
+
+  <section>
     <h2>Performance</h2>
     <label class="row">
       <input type="checkbox" id="noAudioConsole" />
@@ -249,6 +259,8 @@
     isOn('aio_noVideo') || ls('selectedAvatarScript') === 'null' || ls('selectedAvatarScript') === 'off';
   document.getElementById('sleepAtNight').checked = isOn('aio_sleepAtNight');
   document.getElementById('thinkingSignal').checked = isOn('aio_thinkingSignal');
+  const nt = document.getElementById('vrmNoTeleport');
+  if (nt) nt.checked = ls('akari:vrmNoTeleport') === 'true';
   document.getElementById('skipLoading').checked = ls('akari:skipLoadingScreen') === 'true';
   document.getElementById('splashLoading').checked = ls('akari:splashLoadingScreen') === 'true';
   document.getElementById('splashEmotes').checked = ls('akari:splashUseEmotes') === 'true';
@@ -334,43 +346,58 @@
   };
 
   document.getElementById('btnSave').onclick = function () {
-    const noAC = document.getElementById('noAudioConsole').checked;
-    const noVid = document.getElementById('noVideo').checked;
-    const sleep = document.getElementById('sleepAtNight').checked;
-    const signal = document.getElementById('thinkingSignal').checked;
-    const skipL = document.getElementById('skipLoading').checked;
-    const splash = document.getElementById('splashLoading').checked;
-    const emotes = document.getElementById('splashEmotes').checked;
-    localStorage.setItem('aio_noAudioConsole', noAC ? '1' : '0');
-    localStorage.setItem('aio_noVideo', noVid ? '1' : '0');
-    localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
-    localStorage.setItem('aio_thinkingSignal', signal ? '1' : '0');
-    localStorage.setItem('akari:skipLoadingScreen', skipL ? 'true' : 'false');
-    localStorage.setItem('akari:splashLoadingScreen', splash ? 'true' : 'false');
-    localStorage.setItem('akari:splashUseEmotes', emotes ? 'true' : 'false');
+    const chk = (id) => { const el = document.getElementById(id); return !!(el && el.checked); };
+    try {
+      const noAC = chk('noAudioConsole');
+      const noVid = chk('noVideo');
+      const sleep = chk('sleepAtNight');
+      const signal = chk('thinkingSignal');
+      const skipL = chk('skipLoading');
+      const splash = chk('splashLoading');
+      const emotes = chk('splashEmotes');
+      const noTp = chk('vrmNoTeleport');
 
-    if (window.__aioPageBgClear) {
-      localStorage.removeItem('akari:aioPageBg');
-      // If BKG was a data URL from a previous upload, clear it so iframe default can return
+      localStorage.setItem('aio_noAudioConsole', noAC ? '1' : '0');
+      localStorage.setItem('aio_noVideo', noVid ? '1' : '0');
+      localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
+      localStorage.setItem('aio_thinkingSignal', signal ? '1' : '0');
+      localStorage.setItem('akari:skipLoadingScreen', skipL ? 'true' : 'false');
+      localStorage.setItem('akari:splashLoadingScreen', splash ? 'true' : 'false');
+      localStorage.setItem('akari:splashUseEmotes', emotes ? 'true' : 'false');
+      localStorage.setItem('akari:vrmNoTeleport', noTp ? 'true' : 'false');
+
       try {
-        const cur = localStorage.getItem('selectedBKGURL') || '';
-        if (/^data:image\//i.test(cur)) localStorage.removeItem('selectedBKGURL');
-      } catch (_) {}
-    } else if (window.__aioPageBgPending) {
-      localStorage.setItem('akari:aioPageBg', window.__aioPageBgPending);
-      // Prefer image path in legacy key so other code paths stay consistent
-      localStorage.setItem('selectedBKGURL', window.__aioPageBgPending);
-    }
+        if (window.__aioPageBgClear) {
+          localStorage.removeItem('akari:aioPageBg');
+          const cur = localStorage.getItem('selectedBKGURL') || '';
+          if (/^data:image\//i.test(cur)) localStorage.removeItem('selectedBKGURL');
+        } else if (window.__aioPageBgPending) {
+          localStorage.setItem('akari:aioPageBg', window.__aioPageBgPending);
+          localStorage.setItem('selectedBKGURL', window.__aioPageBgPending);
+        }
+      } catch (qe) {
+        console.warn('[AIO settings] page bg save failed (quota?)', qe);
+        alert('Could not save page background (storage full?). Other settings will still save.');
+      }
 
-    localStorage.setItem('akari:aioChatBgEnabled', document.getElementById('chatBgEnabled').checked ? 'true' : 'false');
-    if (window.__aioChatBgClear) {
-      localStorage.removeItem('akari:aioChatBg');
-    } else if (window.__aioChatBgPending) {
-      localStorage.setItem('akari:aioChatBg', window.__aioChatBgPending);
-    }
+      localStorage.setItem('akari:aioChatBgEnabled', chk('chatBgEnabled') ? 'true' : 'false');
+      try {
+        if (window.__aioChatBgClear) {
+          localStorage.removeItem('akari:aioChatBg');
+        } else if (window.__aioChatBgPending) {
+          localStorage.setItem('akari:aioChatBg', window.__aioChatBgPending);
+        }
+      } catch (qe) {
+        console.warn('[AIO settings] chat bg save failed', qe);
+      }
 
-    localStorage.setItem('selectedWakeScript', noAC ? 'null' : './engine/audioConsole-v5.js');
-    localStorage.setItem('selectedAvatarScript', noVid ? 'null' : './characters/akari/VRM4.js');
+      localStorage.setItem('selectedWakeScript', noAC ? 'null' : './engine/audioConsole-v5.js');
+      localStorage.setItem('selectedAvatarScript', noVid ? 'null' : './characters/akari/VRM4.js');
+    } catch (err) {
+      console.error('[AIO settings] save failed', err);
+      alert('Save failed: ' + (err && err.message ? err.message : err));
+      return;
+    }
 
     try {
       if (window.parent && window.parent !== window) {
@@ -378,7 +405,7 @@
         return;
       }
     } catch (_) {}
-    location.href = './';
+    try { location.href = './'; } catch (_) { location.reload(); }
   };
 })();
 </script>

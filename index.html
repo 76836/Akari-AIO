@@ -290,9 +290,10 @@
         .chat-title { font-weight: 700; font-size: 0.75rem; color: var(--text); padding-left: 10px; margin-right: auto; }
         #settingsButton, #historyButton, #chatToggle {
             background: rgba(15, 23, 42, 0.35); border: 1px solid var(--panel-border); color: var(--text);
-            width: 38px; min-width: 38px; height: 18px; padding: 0 8px; border-radius: 8px; cursor: pointer;
-            display: flex; justify-content: center; align-items: center; font-size: 16px; line-height: 1;
-            overflow: hidden; white-space: nowrap;
+            width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 10px; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; font-size: 18px; line-height: 1;
+            overflow: hidden; white-space: nowrap; flex-shrink: 0;
+            box-sizing: border-box;
         }
         #chat-history-sidebar {
             position: fixed; top: 0; left: 0; width: min(86vw, 320px); height: 100%;
@@ -1110,14 +1111,22 @@
 
                 toggleVoice: () => {
                     const btn = document.getElementById('micbutton');
-                    app.isSilentMode = false;
-                    window.dispatchEvent(new CustomEvent('akari:user-input', { detail: { source: 'voice-toggle' } }));
+                    if (!btn) return;
                     if (btn.innerText === 'voice' || btn.innerText === '\u27A4' || btn.innerText === '➤') {
                         btn.className = 'icemorphic-medium ice-button side-action mic-on';
                         btn.innerText = 'Listening...';
                         btn.style.minWidth = '100px';
                         btn.style.fontSize = '';
-                        if (window.whisperTranscriber) whisperTranscriber.start(true);
+                        app.isSilentMode = false;
+                        // ACv5 manual listen (primary). Legacy Whisper only if present.
+                        try {
+                            window.dispatchEvent(new CustomEvent('akari:manual-listen', { detail: { source: 'micbutton' } }));
+                        } catch (_) {}
+                        try {
+                            if (window.whisperTranscriber && typeof window.whisperTranscriber.start === 'function') {
+                                window.whisperTranscriber.start(true);
+                            }
+                        } catch (_) {}
                         window.emit('voice_listening_started', { timestamp: Date.now() });
                     } else {
                         app.ui.resetMic();
@@ -1175,18 +1184,27 @@
             return true;
         }
 
-        document.addEventListener('transcriptionComplete', (e) => {
-            if (e.detail?.text) {
-                window.dispatchEvent(new CustomEvent('akari:user-input', { detail: { source: 'voice', value: e.detail.text } }));
-                app.core.appendBubble(e.detail.text, 'command');
-                if (trySelfDestruct(e.detail.text)) {
+        function onTranscriptionComplete(e) {
+            const text = (e && e.detail && (e.detail.text || e.detail.transcript)) || '';
+            if (text) {
+                window.dispatchEvent(new CustomEvent('akari:user-input', { detail: { source: 'voice', value: text } }));
+                app.core.appendBubble(text, 'command');
+                if (trySelfDestruct(text)) {
                     app.ui.resetMic();
                     return;
                 }
-                if (window.respond) window.respond(e.detail.text);
+                // ACv5 adapter already calls respond(); avoid double-fire if same turn
+                if (e && e.detail && e.detail.__fromAcv5) {
+                    /* respond already handled by adapter */
+                } else if (window.respond) {
+                    window.respond(text);
+                }
             }
             app.ui.resetMic();
-        });
+        }
+        // ACv5 dispatches on window; some paths use document — listen to both
+        window.addEventListener('transcriptionComplete', onTranscriptionComplete);
+        document.addEventListener('transcriptionComplete', onTranscriptionComplete);
 
         window.onload = app.core.init;
 

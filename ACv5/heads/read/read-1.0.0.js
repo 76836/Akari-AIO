@@ -67,10 +67,37 @@ class ReadHead {
     this.frames = 0;
   }
 
+  _kickAudioContext() {
+    // Chromium can leave resume() pending forever until a user gesture.
+    // Never block init/mic on that — retry in the background until running.
+    if (!this.ac) return;
+    if (this.ac.state === 'running') return;
+    const self = this;
+    Promise.resolve(this.ac.resume()).catch(() => {}).then(() => {
+      if (self.ac && self.ac.state !== 'running') {
+        clearTimeout(self._resumeTimer);
+        self._resumeTimer = setTimeout(() => self._kickAudioContext(), 400);
+      }
+    });
+    // Also re-kick on first user gesture / visibility
+    if (!this._resumeGestureBound) {
+      this._resumeGestureBound = true;
+      const once = () => self._kickAudioContext();
+      ['pointerdown', 'keydown', 'touchstart', 'click'].forEach((ev) => {
+        globalThis.addEventListener(ev, once, { passive: true, capture: true });
+      });
+      try {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') self._kickAudioContext();
+        });
+      } catch (_) {}
+    }
+  }
+
   async init() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     this.ac = new AC({ latencyHint: 'interactive' });
-    if (this.ac.state === 'suspended') await this.ac.resume().catch(() => {});
+    this._kickAudioContext();
     this.rate = this.ac.sampleRate;
     this.frameSize = Math.round(this.rate * FRAME_MS / 1000);
     this.hangFrames = Math.ceil(this.vad.hangoverMs / FRAME_MS);
@@ -103,6 +130,7 @@ class ReadHead {
   }
 
   async start() {
+    this._kickAudioContext();
     this.q.length = 0;
     this.started = true;
     this.link.emit('speechDetected', { active: false, t: 0 });
