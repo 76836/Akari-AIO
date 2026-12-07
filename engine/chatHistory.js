@@ -58,6 +58,27 @@
     return chat.id;
   }
 
+
+  function isEmptyChat(chat) {
+    if (!chat) return true;
+    const msgs = chat.messages || [];
+    if (!msgs.length) return true;
+    // only assistant greeting / no real user content counts as empty for history clutter
+    return !msgs.some((m) => m && m.role === 'user' && String(m.content || '').trim());
+  }
+
+  function pruneEmptyChats(all, keepId) {
+    let changed = false;
+    Object.keys(all || {}).forEach((id) => {
+      if (keepId && id === keepId) return;
+      if (isEmptyChat(all[id])) {
+        delete all[id];
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
   const AkariChat = {
     getActiveId() { return ensureActive(); },
     getActive() {
@@ -67,10 +88,13 @@
     },
     list() {
       const all = loadAll();
+      const active = localStorage.getItem(ACTIVE_KEY);
+      if (pruneEmptyChats(all, active)) saveAll(all);
       return Object.values(all).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     },
     create(title) {
       const all = loadAll();
+      pruneEmptyChats(all, null); // drop prior empty "New chat" shells
       const chat = {
         id: uid(), title: normalizeTitle(title, 'New chat'), messages: [],
         created: Date.now(), updated: Date.now(), provider: ''
@@ -84,7 +108,13 @@
     switchTo(id) {
       const all = loadAll();
       if (!all[id]) return null;
+      const prev = localStorage.getItem(ACTIVE_KEY);
+      if (prev && prev !== id && isEmptyChat(all[prev])) {
+        delete all[prev];
+        saveAll(all);
+      }
       localStorage.setItem(ACTIVE_KEY, id);
+      if (pruneEmptyChats(all, id)) saveAll(all);
       window.dispatchEvent(new CustomEvent('akari:chat-changed', { detail: { id, action: 'switch' } }));
       return all[id];
     },

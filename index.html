@@ -1,6 +1,46 @@
 <!DOCTYPE HTML>
 <html id="html">
 <head>
+    <script>
+    (function () {
+      try {
+        if (localStorage.getItem('akari:debugMode') !== 'true') return;
+        var KEY = 'akari:debugLog';
+        var MAX = 400;
+        function load() {
+          try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) { return []; }
+        }
+        function push(level, args) {
+          try {
+            var line = {
+              t: Date.now(),
+              level: level,
+              msg: Array.prototype.map.call(args, function (a) {
+                if (a instanceof Error) return a.stack || a.message;
+                try { return typeof a === 'string' ? a : JSON.stringify(a); } catch (_) { return String(a); }
+              }).join(' ')
+            };
+            var log = load();
+            log.push(line);
+            if (log.length > MAX) log = log.slice(-MAX);
+            localStorage.setItem(KEY, JSON.stringify(log));
+          } catch (_) {}
+        }
+        var levels = ['log', 'info', 'warn', 'error', 'debug'];
+        levels.forEach(function (lv) {
+          var orig = console[lv] && console[lv].bind(console);
+          if (!orig) return;
+          console[lv] = function () {
+            try { push(lv, arguments); } catch (_) {}
+            return orig.apply(console, arguments);
+          };
+        });
+        window.__akariDebugCapture = true;
+        console.info('[debug] console capture active');
+      } catch (_) {}
+    })();
+    </script>
+
     <title>Akari v2.6</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -284,15 +324,32 @@
         .chat-box.collapsed { height: auto; width: min(88vw, 720px); max-height: 160px; }
         .chat-header {
             display: flex; align-items: center; justify-content: space-between;
-            margin-bottom: 12px; height: 20px; gap: 8px;
+            margin-bottom: 12px; min-height: 40px; height: auto; gap: 8px;
+            padding: 0; /* same inset as #messages-container / bubbles */
+            box-sizing: border-box;
         }
-        .chat-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; padding-right: 4px; }
-        .chat-title { font-weight: 700; font-size: 0.75rem; color: var(--text); padding-left: 10px; margin-right: auto; }
+        .chat-header-left {
+            display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+        }
+        .chat-actions {
+            display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+            margin-left: auto; padding: 0; flex-shrink: 0;
+        }
+        .chat-title {
+            font-weight: 700; font-size: 0.75rem; color: var(--text);
+            padding: 0 8px; margin: 0 auto; text-align: center;
+            min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
         #settingsButton, #historyButton, #chatToggle {
             background: rgba(15, 23, 42, 0.35); border: 1px solid var(--panel-border); color: var(--text);
             width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 10px; cursor: pointer;
             display: flex; justify-content: center; align-items: center; font-size: 18px; line-height: 1;
             overflow: hidden; white-space: nowrap; flex-shrink: 0;
+            box-sizing: border-box;
+        }
+        /* Bubbles share the chat-box content width — no extra horizontal margin */
+        #messages-container {
+            padding: 0;
             box-sizing: border-box;
         }
         #chat-history-sidebar {
@@ -488,8 +545,10 @@
     </script>
     <div id="chat-box" class="icemorphic chat-box collapsed" style="border: none;" aria-live="polite">
         <div class="chat-header">
-            <button id="historyButton" class="icemorphic toggle-btn" type="button" aria-label="Chat history" title="Chat history">☰</button>
-            <button id="settingsButton" class="icemorphic toggle-btn" onclick="app.ui.openWindow('./settings.html')" aria-label="Open settings">⚙</button>
+            <div class="chat-header-left">
+                <button id="historyButton" class="icemorphic toggle-btn" type="button" aria-label="Chat history" title="Chat history">☰</button>
+                <button id="settingsButton" class="icemorphic toggle-btn" onclick="app.ui.openWindow('./settings.html')" aria-label="Open settings">⚙</button>
+            </div>
             <div class="chat-title">loading...</div>
             <div class="chat-actions">
                 <button id="chatToggle" class="icemorphic toggle-btn" aria-label="Toggle Chat">+</button>
@@ -1184,27 +1243,13 @@
             return true;
         }
 
+        // ACv5 owns bubble + respond. This only resets the mic UI after a transcript.
+        // trySelfDestruct is also exposed for the ACv5 adapter to call before respond.
+        window.trySelfDestruct = trySelfDestruct;
         function onTranscriptionComplete(e) {
-            const text = (e && e.detail && (e.detail.text || e.detail.transcript)) || '';
-            if (text) {
-                window.dispatchEvent(new CustomEvent('akari:user-input', { detail: { source: 'voice', value: text } }));
-                app.core.appendBubble(text, 'command');
-                if (trySelfDestruct(text)) {
-                    app.ui.resetMic();
-                    return;
-                }
-                // ACv5 adapter already calls respond(); avoid double-fire if same turn
-                if (e && e.detail && e.detail.__fromAcv5) {
-                    /* respond already handled by adapter */
-                } else if (window.respond) {
-                    window.respond(text);
-                }
-            }
-            app.ui.resetMic();
+            try { app.ui.resetMic(); } catch (_) {}
         }
-        // ACv5 dispatches on window; some paths use document — listen to both
         window.addEventListener('transcriptionComplete', onTranscriptionComplete);
-        document.addEventListener('transcriptionComplete', onTranscriptionComplete);
 
         window.onload = app.core.init;
 

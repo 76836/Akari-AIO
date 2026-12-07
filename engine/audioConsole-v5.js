@@ -317,25 +317,27 @@
     if (!t) return;
     console.log('[ACv5] transcript', t, meta || '');
     setVisualState('result');
+    // Single event on window only (AIO listens here for mic reset / self-destruct).
+    // Do NOT also dispatch on document — that double-fired handlers.
     try {
       window.dispatchEvent(
         new CustomEvent('transcriptionComplete', {
-          detail: Object.assign({ text: t, transcript: t, __fromAcv5: true }, meta || {})
+          detail: Object.assign({ text: t, transcript: t }, meta || {})
         })
       );
-      try {
-        document.dispatchEvent(
-          new CustomEvent('transcriptionComplete', {
-            detail: Object.assign({ text: t, transcript: t, __fromAcv5: true }, meta || {}),
-            bubbles: true
-          })
-        );
-      } catch (_) {}
     } catch (_) {}
     try {
       window.dispatchEvent(new CustomEvent('audioConsoleResult', { detail: { text: t } }));
     } catch (_) {}
     if (window.app) window.app.isSilentMode = false;
+    // Self-destruct must run before respond so we can abort the AI path
+    if (typeof window.trySelfDestruct === 'function' && window.trySelfDestruct(t)) {
+      pulseVrmWake('audioConsole-v5-destruct');
+      setTimeout(function () {
+        if (visualState === 'result') setVisualState('idle');
+      }, 400);
+      return;
+    }
     if (window.bubble_incoming) window.bubble_incoming(t);
     if (window.app && window.app.ui && window.app.ui.setTyping) window.app.ui.setTyping('Akari');
     if (window.respond) window.respond(t);

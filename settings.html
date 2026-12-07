@@ -127,6 +127,14 @@
   .chat-bg-clear {
     background: rgba(40, 20, 20, 0.9); border-color: rgba(255,120,120,0.35);
   }
+  .debug-log-wrap { margin-top: 10px; }
+  .debug-log-tools { display: flex; gap: 8px; margin-bottom: 8px; }
+  #debugLogView {
+    width: 100%; min-height: 160px; max-height: 40vh; resize: vertical;
+    font-family: ui-monospace, Consolas, monospace; font-size: 0.7rem;
+    background: #050508; color: #b8f0e8; border: 1px solid rgba(0,232,232,0.25);
+    padding: 8px; box-sizing: border-box; line-height: 1.35;
+  }
   .preview {
     margin-top: 8px; width: 100%; max-height: 120px; object-fit: cover;
     border: 1px solid rgba(255,255,255,0.12); display: none;
@@ -243,6 +251,24 @@
     </div>
   </section>
 
+  <section>
+    <h2>Debug</h2>
+    <label class="row">
+      <input type="checkbox" id="debugMode" />
+      <span><strong>Debug mode</strong>
+        <span class="hint">Verbose ACv5 (ac5_debug) + capture console output to a local log you can view below.</span>
+      </span>
+    </label>
+    <div class="debug-log-wrap">
+      <div class="debug-log-tools">
+        <button type="button" class="chat-bg-pick" id="btnRefreshLog" style="flex:1;">Refresh log</button>
+        <button type="button" class="chat-bg-clear" id="btnClearLog" style="flex:1;">Clear log</button>
+        <button type="button" class="chat-bg-pick" id="btnCopyLog" style="flex:1;">Copy</button>
+      </div>
+      <textarea id="debugLogView" readonly placeholder="Enable debug mode, save &amp; reload, then use the app. Logs appear here."></textarea>
+    </div>
+  </section>
+
   <div class="actions">
     <button type="button" class="close" id="btnClose">Close</button>
     <button type="button" class="save" id="btnSave">Save &amp; reload</button>
@@ -261,6 +287,32 @@
   document.getElementById('thinkingSignal').checked = isOn('aio_thinkingSignal');
   const nt = document.getElementById('vrmNoTeleport');
   if (nt) nt.checked = ls('akari:vrmNoTeleport') === 'true';
+  const dm = document.getElementById('debugMode');
+  if (dm) dm.checked = ls('akari:debugMode') === 'true';
+  function renderDebugLog() {
+    const ta = document.getElementById('debugLogView');
+    if (!ta) return;
+    let rows = [];
+    try { rows = JSON.parse(localStorage.getItem('akari:debugLog') || '[]'); } catch (_) {}
+    ta.value = rows.map(function (r) {
+      var d = new Date(r.t || 0);
+      var ts = d.toISOString ? d.toISOString().replace('T',' ').replace('Z','') : String(r.t);
+      return '[' + ts + '] ' + (r.level || 'log') + ' ' + (r.msg || '');
+    }).join('\n');
+    ta.scrollTop = ta.scrollHeight;
+  }
+  renderDebugLog();
+  const br = document.getElementById('btnRefreshLog');
+  if (br) br.onclick = renderDebugLog;
+  const bc = document.getElementById('btnClearLog');
+  if (bc) bc.onclick = function () { localStorage.removeItem('akari:debugLog'); renderDebugLog(); };
+  const bp = document.getElementById('btnCopyLog');
+  if (bp) bp.onclick = function () {
+    const ta = document.getElementById('debugLogView');
+    if (!ta) return;
+    try { navigator.clipboard.writeText(ta.value); } catch (_) { ta.select(); document.execCommand('copy'); }
+  };
+
   document.getElementById('skipLoading').checked = ls('akari:skipLoadingScreen') === 'true';
   document.getElementById('splashLoading').checked = ls('akari:splashLoadingScreen') === 'true';
   document.getElementById('splashEmotes').checked = ls('akari:splashUseEmotes') === 'true';
@@ -365,6 +417,10 @@
       localStorage.setItem('akari:splashLoadingScreen', splash ? 'true' : 'false');
       localStorage.setItem('akari:splashUseEmotes', emotes ? 'true' : 'false');
       localStorage.setItem('akari:vrmNoTeleport', noTp ? 'true' : 'false');
+      const dbg = chk('debugMode');
+      localStorage.setItem('akari:debugMode', dbg ? 'true' : 'false');
+      localStorage.setItem('ac5_debug', dbg ? 'true' : 'false');
+
 
       try {
         if (window.__aioPageBgClear) {
