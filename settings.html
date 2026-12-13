@@ -171,6 +171,29 @@
     </label>
   </section>
 
+
+  <section>
+    <h2>Speech synthesis</h2>
+    <p class="hint" style="margin:0 0 12px;font-family:system-ui,sans-serif;">All options are local files in this repo — no network required.</p>
+    <label class="row">
+      <input type="radio" name="voiceEngine" id="voicePiper" value="./characters/akari/PiperTTS-int8.js" />
+      <span><strong>Piper int8</strong>
+        <span class="hint">Default offline Piper voice (existing AIO pack).</span>
+      </span>
+    </label>
+    <label class="row">
+      <input type="radio" name="voiceEngine" id="voicePocketLite" value="./characters/akari/pockettts-lite/voice.js" />
+      <span><strong>PocketTTS Lite</strong>
+        <span class="hint">Offline int8 Pocket TTS + built-in Akari embedding (enhanced, 1.1×). Larger download.</span>
+      </span>
+    </label>
+    <label class="row">
+      <input type="radio" name="voiceEngine" id="voicePiperFull" value="./characters/akari/PiperTTS.js" />
+      <span><strong>Piper (fp)</strong>
+        <span class="hint">Original Piper script if present.</span>
+      </span>
+    </label>
+  </section>
   <section>
     <h2>Voice pipeline</h2>
     <label class="row">
@@ -289,6 +312,22 @@
   if (nt) nt.checked = ls('akari:vrmNoTeleport') === 'true';
   const dm = document.getElementById('debugMode');
   if (dm) dm.checked = ls('akari:debugMode') === 'true';
+  (function () {
+    var v = ls('selectedVoiceScript') || './characters/akari/PiperTTS-int8.js';
+    var map = {
+      './characters/akari/PiperTTS-int8.js': 'voicePiper',
+      './characters/akari/pockettts-lite/voice.js': 'voicePocketLite',
+      './characters/akari/PiperTTS.js': 'voicePiperFull'
+    };
+    var id = map[v] || 'voicePiper';
+    var el = document.getElementById(id);
+    if (el) el.checked = true;
+    else {
+      var p = document.getElementById('voicePiper');
+      if (p) p.checked = true;
+    }
+  })();
+
   function renderDebugLog() {
     const ta = document.getElementById('debugLogView');
     if (!ta) return;
@@ -446,6 +485,10 @@
       } catch (qe) {
         console.warn('[AIO settings] chat bg save failed', qe);
       }
+
+      var voiceEl = document.querySelector('input[name="voiceEngine"]:checked');
+      var voiceSrc = voiceEl && voiceEl.value ? voiceEl.value : './characters/akari/PiperTTS-int8.js';
+      localStorage.setItem('selectedVoiceScript', voiceSrc);
 
       localStorage.setItem('selectedWakeScript', noAC ? 'null' : './engine/audioConsole-v5.js');
       localStorage.setItem('selectedAvatarScript', noVid ? 'null' : './characters/akari/VRM4.js');
