@@ -172,6 +172,22 @@
   </section>
 
 
+
+  <section>
+    <h2>Audio only call</h2>
+    <label class="row">
+      <input type="checkbox" id="audioOnlyCall" />
+      <span><strong>Audio only UI</strong>
+        <span class="hint">On load, open the call overlay with open-mic (no wake word). Hang up returns to the normal UI.</span>
+      </span>
+    </label>
+    <label class="row">
+      <input type="checkbox" id="callMuteWhileSpeaking" />
+      <span><strong>Don't listen while Akari talks</strong>
+        <span class="hint">In call mode, pause capture while TTS is playing so she doesn't hear herself.</span>
+      </span>
+    </label>
+  </section>
   <section>
     <h2>Speech synthesis</h2>
     <p class="hint" style="margin:0 0 12px;font-family:system-ui,sans-serif;">All options are local files in this repo — no network required.</p>
@@ -312,6 +328,11 @@
   if (nt) nt.checked = ls('akari:vrmNoTeleport') === 'true';
   const dm = document.getElementById('debugMode');
   if (dm) dm.checked = ls('akari:debugMode') === 'true';
+  var aoc = document.getElementById('audioOnlyCall');
+  if (aoc) aoc.checked = isOn('aio_audioOnlyCall');
+  var cmws = document.getElementById('callMuteWhileSpeaking');
+  if (cmws) cmws.checked = isOn('aio_callMuteWhileSpeaking');
+
   (function () {
     var v = ls('selectedVoiceScript') || './characters/akari/PiperTTS-int8.js';
     var map = {

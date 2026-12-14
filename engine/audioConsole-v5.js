@@ -153,10 +153,75 @@
    *   chime or "what's up?" is never transcribed; this adapter releases it when it ends.
    * - continued route always holds until Akari has finished speaking her reply.
    */
-  function buildPolicy(holdWake) {
+  function buildPolicy(holdWake, callMode) {
     const hold = function (ms) {
       return ['      hold_until: reply_done', '      hold_timeout_ms: ' + ms];
     };
+    // Audio-only call UI: open mic, no wake word
+    if (callMode) {
+      return [
+        'version: "5.0"',
+        'name: "Akari call-mode policy"',
+        'globals:',
+        '  silence_timeout_ms: 1400',
+        '  default_listen_ms: 15000',
+        'routes:',
+        '  - name: always_cache',
+        '    to: cache',
+        '    when: always',
+        '  - name: open_mic',
+        '    to: transcribe',
+        '    when: always',
+        '    until:',
+        '      silence: 1400',
+        '      timeout_ms: 15000',
+        '    lead_in_ms: 200',
+        '    settle_ms: 280',
+        '    flags:',
+        '      hold_until_okay: true',
+        '      require_wake: false',
+        '  - name: continued_listen',
+        '    to: transcribe',
+        '    when:',
+        '      after_event: continued'
+      ]
+        .concat(hold(90000))
+        .concat([
+          '      and: voice_active',
+          '      until:',
+          '        silence: 1400',
+          '        timeout_ms: 10000',
+          '    lead_in_ms: 200',
+          '    flags:',
+          '      hold_until_okay: true',
+          '      require_wake: false',
+          '  - name: manual_listen',
+          '    to: transcribe',
+          '    when:',
+          '      after_event: manual',
+          '      and: voice_active',
+          '      until:',
+          '        silence: 1400',
+          '        timeout_ms: 15000',
+          '    lead_in_ms: 200',
+          '    flags:',
+          '      hold_until_okay: true',
+          '      require_wake: false',
+          'events:',
+          '  continued:',
+          '    source: bootstrapper',
+          '  manual:',
+          '    source: bootstrapper',
+          '  reply_done:',
+          '    source: bootstrapper',
+          'public:',
+          '  - speech_detected',
+          '  - transcript',
+          '  - partial',
+          ''
+        ])
+        .join('\n');
+    }
     return [
       'version: "5.0"',
       'name: "Akari adapter policy"',
@@ -238,6 +303,7 @@
     const continued = lsBool('ac5_continuedConversation', false);
     const detail = lsNum('ac5_promptDetail', 0);
     const debug = lsBool('ac5_debug', false);
+    const callMode = lsBool('ac5_callMode', false) || lsBool('aio_audioOnlyCall', false);
 
     const heads = {
       read: { deviceIndex: 0 },
@@ -248,7 +314,7 @@
         prompt: detail > 0 ? { detail: detail } : false
       },
       record: {},
-      split: { policy: buildPolicy(holdWake) }
+      split: { policy: buildPolicy(holdWake, callMode) }
     };
 
     const wakeModel = ls('ac5_wakeModelUrl', '');
@@ -269,6 +335,13 @@
 
   let ac = null;
   let ready = false;
+  let callListenAllowed = true;
+  window.addEventListener('akari:call-listen-gate', function (e) {
+    callListenAllowed = !(e && e.detail && e.detail.allow === false);
+  });
+  window.addEventListener('akari:call-ended', function () {
+    callListenAllowed = true;
+  });
 
   // ac.signal / ac.arm return promises: never let a refusal become an unhandled rejection.
   function safeSignal(name) {
@@ -315,6 +388,7 @@
   function handleTranscript(text, meta) {
     const t = (text || '').trim();
     if (!t) return;
+    if (!callListenAllowed) return;
     console.log('[ACv5] transcript', t, meta || '');
     setVisualState('result');
     // Single event on window only (AIO listens here for mic reset / self-destruct).
@@ -355,6 +429,26 @@
       console.log('[ACv5] ready', d);
       prog(100, 'Audio Console v5 ready');
       apStatus('Audio Console v5 ready — say Hey Akari', { busy: false, idle: true });
+
+      // Call mode: keep open mic armed without wake word
+      try {
+        if (lsBool('ac5_callMode', false) || lsBool('aio_audioOnlyCall', false)) {
+          apStatus('Call mode — open mic', { busy: false, idle: true });
+          var kickOpenMic = function () {
+            if (!callListenAllowed || !ready) return;
+            try {
+              window.dispatchEvent(new CustomEvent('akari:manual-listen', { detail: { source: 'call-mode' } }));
+            } catch (_) {}
+          };
+          setTimeout(kickOpenMic, 600);
+          ac.on('transcript', function () { setTimeout(kickOpenMic, 450); });
+          window.addEventListener('akari:tts-end', function () { setTimeout(kickOpenMic, 350); });
+          window.addEventListener('akari:call-listen-gate', function (e) {
+            if (e && e.detail && e.detail.allow) setTimeout(kickOpenMic, 200);
+          });
+        }
+      } catch (_) {}
+
     });
 
     ac.on('speechDetected', function (d) {
