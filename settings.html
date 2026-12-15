@@ -462,6 +462,8 @@
     try {
       const noAC = chk('noAudioConsole');
       const noVid = chk('noVideo');
+      const audioOnlyCall = chk('audioOnlyCall');
+      const callMuteWhileSpeaking = chk('callMuteWhileSpeaking');
       const sleep = chk('sleepAtNight');
       const signal = chk('thinkingSignal');
       const skipL = chk('skipLoading');
@@ -471,6 +473,8 @@
 
       localStorage.setItem('aio_noAudioConsole', noAC ? '1' : '0');
       localStorage.setItem('aio_noVideo', noVid ? '1' : '0');
+      localStorage.setItem('aio_audioOnlyCall', audioOnlyCall ? '1' : '0');
+      localStorage.setItem('aio_callMuteWhileSpeaking', callMuteWhileSpeaking ? '1' : '0');
       localStorage.setItem('aio_sleepAtNight', sleep ? '1' : '0');
       localStorage.setItem('aio_thinkingSignal', signal ? '1' : '0');
       localStorage.setItem('akari:skipLoadingScreen', skipL ? 'true' : 'false');
