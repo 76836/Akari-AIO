@@ -108,7 +108,7 @@
       '#aio-call-root .audio-sub{margin-top:9px;font:500 11px/1 ui-monospace,monospace;letter-spacing:.24em;color:#9a9aa6}',
       '#aio-call-root .hud-bottom{width:100%;display:flex;justify-content:space-between;padding:0 4px 0 18px;margin-top:22px;color:#787884;font:9px ui-monospace,monospace;letter-spacing:.16em}',
       '#aio-call-root .bottom{flex:0 0 auto;padding:6px 26px max(28px,env(safe-area-inset-bottom))}',
-      '#aio-call-root .controls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:center;justify-items:center}',
+      '#aio-call-root .aio-call-controls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:center;justify-items:center}',
       '#aio-call-root .control{border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;cursor:pointer;padding:0}',
       '#aio-call-root .disk{width:58px;height:58px;display:grid;place-items:center;padding:1px;',
       'background:linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.14));',
@@ -121,7 +121,7 @@
       '#aio-call-root .control.active .disk-inner{background:rgba(128,82,190,.42)}',
       '#aio-call-root .control.end .disk{background:linear-gradient(135deg,#f08bb5,#b2386c);color:#fff}',
       '#aio-call-root .control.end .disk-inner{background:#7a1f45}',
-      '#aio-call-root .phone.ended .controls{opacity:.35;pointer-events:none}',
+      '#aio-call-root .phone.ended .aio-call-controls{opacity:.35;pointer-events:none}',
       '#aio-call-root .phone.ended .timer{color:#e28bb4;box-shadow:inset 0 0 0 1px rgba(226,139,180,.45)}',
       '#aio-call-root .phone.ended .hud-dot{background:#e28bb4;box-shadow:0 0 8px #e28bb4}',
       '#aio-call-root .phone.ended .pfp-inner img{filter:saturate(.2) brightness(.68)}',
@@ -149,7 +149,7 @@
       '<div class="call-status" id="aio-call-status">Connecting…</div>' +
       '<div class="hud-bottom"><span>AIO</span><span>CALL</span></div>' +
       '</div></div></div>' +
-      '<footer class="bottom"><nav class="controls" aria-label="Call controls">' +
+      '<footer class="bottom"><nav class="aio-call-controls" aria-label="Call controls">' +
       '<button class="control" id="aio-call-mute" aria-pressed="false" aria-label="Mute">' +
       '<span class="disk"><span class="disk-inner"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5v1a6.5 6.5 0 0 0 11.1 4.6M18.5 11.5v1M12 19v3M9 22h6M4 4l16 16"/></svg></span></span></button>' +
       '<button class="control" id="aio-call-hold" aria-pressed="false" aria-label="Hold">' +
