@@ -28,10 +28,14 @@
     hold: false,      // pause call (no listen, optional no TTS)
     deafen: false,    // suppress Akari audio
     ended: false,
+    connected: false,
+    loadFailed: false,
     secs: 0,
     tick: null,
     speaking: false,
-    origSpeak: null
+    origSpeak: null,
+    onAc5Started: null,
+    onAc5Failed: null
   };
 
   function muteWhileSpeaking() {
@@ -121,6 +125,9 @@
       '#aio-call-root .control.active .disk-inner{background:rgba(128,82,190,.42)}',
       '#aio-call-root .control.end .disk{background:linear-gradient(135deg,#f08bb5,#b2386c);color:#fff}',
       '#aio-call-root .control.end .disk-inner{background:#7a1f45}',
+      '#aio-call-root:not(.connected) .timer-wrap{display:none}',
+      '#aio-call-root:not(.connected) #aio-call-mute,#aio-call-root:not(.connected) #aio-call-hold,#aio-call-root:not(.connected) #aio-call-deafen{display:none}',
+      '#aio-call-root:not(.connected) .aio-call-controls{grid-template-columns:1fr}',
       '#aio-call-root .phone.ended .aio-call-controls{opacity:.35;pointer-events:none}',
       '#aio-call-root .phone.ended .timer{color:#e28bb4;box-shadow:inset 0 0 0 1px rgba(226,139,180,.45)}',
       '#aio-call-root .phone.ended .hud-dot{background:#e28bb4;box-shadow:0 0 8px #e28bb4}',
@@ -162,13 +169,6 @@
     document.body.appendChild(root);
 
     var timerEl = document.getElementById('aio-call-timer');
-    state.tick = setInterval(function () {
-      if (state.hold || state.ended) return;
-      state.secs += 1;
-      var m = String(Math.floor(state.secs / 60)).padStart(2, '0');
-      var s = String(state.secs % 60).padStart(2, '0');
-      if (timerEl) timerEl.textContent = m + ':' + s;
-    }, 1000);
 
     function setToggle(btn, on) {
       btn.classList.toggle('active', on);
@@ -184,6 +184,7 @@
       if (hud) hud.textContent = parts.length ? parts.join(' · ') : 'OPEN MIC';
       if (st) {
         if (state.ended) st.textContent = 'Call ended';
+        else if (!state.connected) st.textContent = state.loadFailed ? 'Audio Console failed to load' : 'Connecting…';
         else if (state.hold) st.textContent = 'On hold';
         else if (state.mute) st.textContent = 'Mic muted';
         else if (state.speaking && muteWhileSpeaking()) st.textContent = 'Akari speaking…';
@@ -191,6 +192,34 @@
       }
       emitListenGate();
     }
+
+    function markAc5Started() {
+      if (state.ended) return;
+      state.connected = true;
+      state.loadFailed = false;
+      root.classList.add('connected');
+      if (!state.tick) {
+        state.tick = setInterval(function () {
+          if (state.hold || state.ended) return;
+          state.secs += 1;
+          var m = String(Math.floor(state.secs / 60)).padStart(2, '0');
+          var s = String(state.secs % 60).padStart(2, '0');
+          if (timerEl) timerEl.textContent = m + ':' + s;
+        }, 1000);
+      }
+      updateHud();
+    }
+
+    function markAc5Failed() {
+      if (state.ended) return;
+      state.loadFailed = true;
+      updateHud();
+    }
+
+    state.onAc5Started = markAc5Started;
+    state.onAc5Failed = markAc5Failed;
+    window.addEventListener('ac5:started', state.onAc5Started);
+    window.addEventListener('ac5:failed', state.onAc5Failed);
 
     document.getElementById('aio-call-mute').addEventListener('click', function () {
       state.mute = !state.mute;
@@ -253,6 +282,9 @@
       }
     }, true);
 
+    if (window.__ac5Adapter && typeof window.__ac5Adapter.ready === 'function' && window.__ac5Adapter.ready()) {
+      markAc5Started();
+    }
     updateHud();
     window.AkariCallUI = {
       end: endCall,
@@ -266,6 +298,9 @@
     state.ended = true;
     clearInterval(state.tick);
     ss('aio_callSessionEnded', '1');
+    emitListenGate();
+    if (state.onAc5Started) window.removeEventListener('ac5:started', state.onAc5Started);
+    if (state.onAc5Failed) window.removeEventListener('ac5:failed', state.onAc5Failed);
     var phone = document.getElementById('aio-call-phone');
     if (phone) phone.classList.add('ended');
     var st = document.getElementById('aio-call-status');
@@ -282,8 +317,17 @@
       try {
         window.dispatchEvent(new CustomEvent('akari:call-ended'));
       } catch (_) {}
-      // Soft-restore: reload so audio console boots in normal wake mode for this session
-      try { location.reload(); } catch (_) {}
+      // Recreate ACv5 in normal wake mode without reloading the app UI.
+      try {
+        var adapter = window.__ac5Adapter;
+        if (adapter && typeof adapter.restart === 'function') {
+          Promise.resolve(adapter.restart()).catch(function (e) {
+            console.error('[AudioOnlyCall] ACv5 restart failed', e);
+          });
+        }
+      } catch (e) {
+        console.error('[AudioOnlyCall] ACv5 restart failed', e);
+      }
     }, 700);
   }
 

@@ -18,7 +18,7 @@
   const lsBool = (k, d) => {
     const v = localStorage.getItem(k);
     if (v == null || v === '') return d;
-    return v === 'true';
+    return v === 'true' || v === '1';
   };
   const lsNum = (k, d) => {
     const v = parseFloat(localStorage.getItem(k) || '');
@@ -157,7 +157,7 @@
     const hold = function (ms) {
       return ['      hold_until: reply_done', '      hold_timeout_ms: ' + ms];
     };
-    // Audio-only call UI: open mic, no wake word
+    // Audio-only call UI: keep re-arming manual listening without a wake word.
     if (callMode) {
       return [
         'version: "5.0"',
@@ -169,17 +169,6 @@
         '  - name: always_cache',
         '    to: cache',
         '    when: always',
-        '  - name: open_mic',
-        '    to: transcribe',
-        '    when: always',
-        '    until:',
-        '      silence: 1400',
-        '      timeout_ms: 15000',
-        '    lead_in_ms: 200',
-        '    settle_ms: 280',
-        '    flags:',
-        '      hold_until_okay: true',
-        '      require_wake: false',
         '  - name: continued_listen',
         '    to: transcribe',
         '    when:',
@@ -303,12 +292,11 @@
     const continued = lsBool('ac5_continuedConversation', false);
     const detail = lsNum('ac5_promptDetail', 0);
     const debug = lsBool('ac5_debug', false);
-    const callMode = lsBool('ac5_callMode', false) || lsBool('aio_audioOnlyCall', false);
+    const callMode = lsBool('ac5_callMode', false);
 
     const heads = {
       read: { deviceIndex: 0 },
       cache: { windowMs: lsNum('ac5_cacheWindowMs', 120000) },
-      wake: { threshold: threshold },
       transcribe: {
         engine: engine,
         prompt: detail > 0 ? { detail: detail } : false
@@ -317,8 +305,10 @@
       split: { policy: buildPolicy(holdWake, callMode) }
     };
 
+    if (!callMode) heads.wake = { threshold: threshold };
+
     const wakeModel = ls('ac5_wakeModelUrl', '');
-    if (wakeModel) heads.wake.keywords = [wakeModel];
+    if (!callMode && wakeModel) heads.wake.keywords = [wakeModel];
 
     const voskUrl = ls('ac5_voskModelUrl', '');
     if (engine === 'Vosk' && voskUrl) heads.transcribe.modelUrl = voskUrl;
@@ -335,12 +325,15 @@
 
   let ac = null;
   let ready = false;
+  let restartAfterStart = false;
+  let restartPromise = null;
   let callListenAllowed = true;
   window.addEventListener('akari:call-listen-gate', function (e) {
     callListenAllowed = !(e && e.detail && e.detail.allow === false);
   });
   window.addEventListener('akari:call-ended', function () {
-    callListenAllowed = true;
+    callListenAllowed = false;
+    if (!ready || !window.__ac5Adapter) restartAfterStart = true;
   });
 
   // ac.signal / ac.arm return promises: never let a refusal become an unhandled rejection.
@@ -429,10 +422,11 @@
       console.log('[ACv5] ready', d);
       prog(100, 'Audio Console v5 ready');
       apStatus('Audio Console v5 ready — say Hey Akari', { busy: false, idle: true });
+      if (!lsBool('ac5_callMode', false) && !restartAfterStart) callListenAllowed = true;
 
       // Call mode: keep open mic armed without wake word
       try {
-        if (lsBool('ac5_callMode', false) || lsBool('aio_audioOnlyCall', false)) {
+        if (lsBool('ac5_callMode', false)) {
           apStatus('Call mode — open mic', { busy: false, idle: true });
           var kickOpenMic = function () {
             if (!callListenAllowed || !ready) return;
@@ -440,7 +434,7 @@
               window.dispatchEvent(new CustomEvent('akari:manual-listen', { detail: { source: 'call-mode' } }));
             } catch (_) {}
           };
-          setTimeout(kickOpenMic, 600);
+          setTimeout(kickOpenMic, 0);
           ac.on('transcript', function () { setTimeout(kickOpenMic, 450); });
           window.addEventListener('akari:tts-end', function () { setTimeout(kickOpenMic, 350); });
           window.addEventListener('akari:call-listen-gate', function (e) {
@@ -588,6 +582,28 @@
     safeArm('manual');
   });
 
+  window.addEventListener('audioConsoleProgress', function (e) {
+    const d = e.detail || {};
+    if (typeof d.percent === 'number') prog(d.percent, d.text || 'Loading…');
+  });
+
+  function restartAudioConsole() {
+    if (restartPromise) return restartPromise;
+    restartPromise = (async function () {
+      const previous = ac || window.__ac5Instance;
+      ac = null;
+      ready = false;
+      window.__ac5 = null;
+      window.__ac5Instance = null;
+      if (previous && typeof previous.destroy === 'function') await previous.destroy();
+      boot();
+      return true;
+    })();
+    return restartPromise.finally(function () {
+      restartPromise = null;
+    });
+  }
+
   /**
    * Load pattern matches v4 adapter: inject type=module so dynamic import
    * runs in a real module scope (same as the working ACv5 demo page).
@@ -612,7 +628,7 @@
         const ac = new AudioConsole(cfg);
         window.__ac5Instance = ac;
         window.dispatchEvent(new CustomEvent('ac5:created'));
-        _prog(45, 'Starting heads (mic, wake, transcribe)…');
+        _prog(45, cfg.heads.wake ? 'Starting heads (mic, wake, transcribe)…' : 'Starting heads (mic, transcribe)…');
         await ac.start();
         _prog(100, 'ACv5 online');
         window.dispatchEvent(new CustomEvent('ac5:started'));
@@ -643,14 +659,24 @@
           },
           armManual: function () { return safeArm('manual'); },
           signalReplyDone: function () { return safeSignal('reply_done'); },
-          destroy: function () {
-            try { if (ac) ac.destroy(); } catch (_) {}
+          destroy: async function () {
+            const previous = ac;
             ac = null;
             ready = false;
-          }
+            window.__ac5 = null;
+            window.__ac5Instance = null;
+            if (previous && typeof previous.destroy === 'function') await previous.destroy();
+          },
+          restart: restartAudioConsole
         };
         console.log('[ACv5] adapter online — say Hey Akari');
         apStatus('Audio Console v5 online', { busy: false, idle: true });
+        if (restartAfterStart) {
+          restartAfterStart = false;
+          restartAudioConsole().catch(function (e) {
+            console.error('[ACv5] deferred restart failed', e);
+          });
+        }
       },
       { once: true }
     );
@@ -658,16 +684,16 @@
     window.addEventListener(
       'ac5:failed',
       function (e) {
+        if (restartAfterStart) {
+          restartAfterStart = false;
+          boot();
+          return;
+        }
         prog(100, 'ACv5 failed: ' + (e.detail || 'unknown'));
         apStatus('ACv5 failed: ' + (e.detail || ''), { busy: false });
       },
       { once: true }
     );
-
-    window.addEventListener('audioConsoleProgress', function (e) {
-      const d = e.detail || {};
-      if (typeof d.percent === 'number') prog(d.percent, d.text || 'Loading…');
-    });
 
     document.head.appendChild(script);
   }
