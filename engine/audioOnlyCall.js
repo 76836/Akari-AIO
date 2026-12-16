@@ -20,9 +20,6 @@
     } catch (_) { return null; }
   }
 
-  if (ls('aio_audioOnlyCall') !== '1' && ls('aio_audioOnlyCall') !== 'true') return;
-  if (ss('aio_callSessionEnded') === '1') return;
-
   var state = {
     mute: false,      // user mic ignored
     hold: false,      // pause call (no listen, optional no TTS)
@@ -286,11 +283,11 @@
       markAc5Started();
     }
     updateHud();
-    window.AkariCallUI = {
-      end: endCall,
-      canListen: canListen,
-      state: state
-    };
+    window.AkariCallUI = window.AkariCallUI || {};
+    window.AkariCallUI.end = endCall;
+    window.AkariCallUI.canListen = canListen;
+    window.AkariCallUI.state = state;
+    window.AkariCallUI.launch = launchCall;
   }
 
   function endCall() {
@@ -331,9 +328,56 @@
     }, 700);
   }
 
-  // Mark call mode for ACv5 before it builds policy
-  try { localStorage.setItem('ac5_callMode', '1'); } catch (_) {}
+  function launchCall() {
+    if (state.ended && document.getElementById('aio-call-root')) {
+      // previous session UI leftover
+    }
+    try { sessionStorage.removeItem('aio_callSessionEnded'); } catch (_) {}
+    try { localStorage.setItem('ac5_callMode', '1'); } catch (_) {}
+    state.ended = false;
+    state.mute = false;
+    state.hold = false;
+    state.deafen = false;
+    state.speaking = false;
+    state.secs = 0;
+    if (document.getElementById('aio-call-root')) {
+      document.documentElement.classList.add('aio-call-active');
+      var phone = document.getElementById('aio-call-phone');
+      if (phone) phone.classList.remove('ended');
+      // reset button actives
+      ['aio-call-mute', 'aio-call-hold', 'aio-call-deafen'].forEach(function (id) {
+        var b = document.getElementById(id);
+        if (b) { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); }
+      });
+    } else {
+      if (document.body) mount();
+      else document.addEventListener('DOMContentLoaded', mount);
+    }
+    // Kick open-mic (manual listen works without wake)
+    setTimeout(function () {
+      try {
+        window.dispatchEvent(new CustomEvent('akari:manual-listen', { detail: { source: 'call-button' } }));
+      } catch (_) {}
+    }, 400);
+    try {
+      window.dispatchEvent(new CustomEvent('akari:call-listen-gate', {
+        detail: { allow: true, mute: false, hold: false, deafen: false, speaking: false }
+      }));
+    } catch (_) {}
+  }
 
-  if (document.body) mount();
-  else document.addEventListener('DOMContentLoaded', mount);
+  window.AkariCallUI = window.AkariCallUI || {};
+  window.AkariCallUI.launch = launchCall;
+  window.AkariCallUI.end = function () {
+    if (typeof endCall === 'function') endCall();
+  };
+
+  // Auto-enter only when setting is on and this tab has not hung up
+  var auto = (ls('aio_audioOnlyCall') === '1' || ls('aio_audioOnlyCall') === 'true')
+    && ss('aio_callSessionEnded') !== '1';
+  if (auto) {
+    try { localStorage.setItem('ac5_callMode', '1'); } catch (_) {}
+    if (document.body) mount();
+    else document.addEventListener('DOMContentLoaded', mount);
+  }
 })();

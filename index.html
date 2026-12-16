@@ -340,7 +340,7 @@
             padding: 0 8px; margin: 0 auto; text-align: center;
             min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
-        #settingsButton, #historyButton, #chatToggle {
+        #settingsButton, #historyButton, #chatToggle, #callButton {
             background: rgba(15, 23, 42, 0.35); border: 1px solid var(--panel-border); color: var(--text);
             width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 10px; cursor: pointer;
             display: flex; justify-content: center; align-items: center; font-size: 18px; line-height: 1;
@@ -552,6 +552,7 @@
             </div>
             <div class="chat-title">loading...</div>
             <div class="chat-actions">
+                <button id="callButton" class="icemorphic toggle-btn" type="button" aria-label="Phone call UI" title="Phone call">📞</button>
                 <button id="chatToggle" class="icemorphic toggle-btn" aria-label="Toggle Chat">+</button>
             </div>
         </div>
@@ -695,6 +696,21 @@
         if (open) refreshList();
       }
       function bind() {
+        var callBtn = document.getElementById('callButton');
+        if (callBtn) {
+            callBtn.addEventListener('click', function () {
+                if (window.AkariCallUI && typeof window.AkariCallUI.launch === 'function') {
+                    window.AkariCallUI.launch();
+                } else {
+                    try {
+                        sessionStorage.removeItem('aio_callSessionEnded');
+                        localStorage.setItem('aio_audioOnlyCall', '1');
+                        localStorage.setItem('ac5_callMode', '1');
+                    } catch (_) {}
+                    location.reload();
+                }
+            });
+        }
         var hb = document.getElementById('historyButton');
         var close = document.getElementById('hist-close');
         var back = document.getElementById('hist-backdrop');
